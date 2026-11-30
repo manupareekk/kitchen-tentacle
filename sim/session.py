@@ -7,18 +7,27 @@ from kitchen import Kitchen, GraspFailed
 from control import CTRL_DT
 
 
+JAR_RE = r'\b(jar|flour|canister)\b'
+
+
 class Sim:
-    def __init__(self, room=False):
-        """room=True: three arms in the full synthetic room (sim/team.py) instead of one arm over the splat counter."""
-        self.lock = threading.Lock(); self.room = room
-        self.m = mujoco.MjModel.from_xml_path(model.write(room=room))
+    def __init__(self, room=False, hub=False):
+        """room=True: three arms in the full synthetic room (sim/team.py) instead of one arm over the splat counter.
+        hub=True: the same room with one light gantry and a three-tentacle hub (sim/hub.py)."""
+        self.lock = threading.Lock(); self.hub = hub; self.room = room or hub
+        self.m = mujoco.MjModel.from_xml_path(model.write(room=room, hub=hub))
         self.reset()
         self.speed = 1.0; self.paused = False; self.lockstep = False; self.pending = 0
 
     def reset(self):
         if getattr(self, 'gen', None) is not None: self.gen.close()  # runs task cleanup (e.g. restores collisions)
         self.log = []
-        if self.room:
+        if self.hub:
+            from hub import Hub, ARMS
+            self.team = Hub(log=lambda s: None, m=self.m); self.d = self.team.d; self.k = self.team.c; self.k.autonomy = True
+            for p, a in self.team.arm.items(): a.say = lambda msg, n=ARMS[p]: self._say(f'{n}: {msg}')
+            self.team.say_all = lambda msg: self._say(f'All arms: {msg}')
+        elif self.room:
             from team import Team, ARMS
             self.team = Team(log=lambda s: None, m=self.m); self.d = self.team.d; self.k = self.team.c; self.k.autonomy = True
             for p, a in self.team.arm.items(): a.say = lambda msg, n=ARMS[p]: self._say(f'{n}: {msg}')
@@ -42,7 +51,21 @@ class Sim:
             if t == 'stove_on': stove = True
             if t == 'stove_off': stove = False
             if t == 'team': lid, stove = True, False  # the three-arm routine ends covered with the burner off
-        if self.room and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
+        if self.hub and re.search(JAR_RE, text.lower()):
+            plan, said = [], []  # jar clauses go to the whole hub, the rest through the brain, in the order given
+            for c in brain.split(text):
+                if re.search(JAR_RE, c): plan.append('jar'); said.append('all three arms carry the flour jar')
+                else:
+                    p, r = brain.parse(c, lid_on=lid, stove_on=stove)
+                    for t in p:
+                        if t in ('lid_off', 'lid_on'): lid = t == 'lid_on'
+                        if t in ('stove_on', 'stove_off'): stove = t == 'stove_on'
+                    plan += p
+                    if p: said.append(r.removeprefix('OK: ').rstrip('.'))
+            reply = 'OK: ' + ', then '.join(said) + '.'
+        elif self.hub and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
+            plan, reply = ['team'], 'OK: arm A burner + lid, arm B stirs, arm C salts.'
+        elif self.room and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
             plan, reply = ['team'], 'OK: right arm burner + lid, left arm salt, middle arm stirs.'
         else:
             plan, reply = brain.parse(text, lid_on=lid, stove_on=stove)
@@ -86,7 +109,7 @@ class Sim:
                           'body': int(m.geom_bodyid[g]), 'pos': m.geom_pos[g].round(5).tolist(), 'quat': m.geom_quat[g].round(5).tolist()})
         bodies = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in range(m.nbody)]
         k = self.k
-        return {'type': 'scene', 'geoms': geoms, 'bodies': bodies, 'pot': k.pot.tolist(), 'room': self.room,
+        return {'type': 'scene', 'geoms': geoms, 'bodies': bodies, 'pot': k.pot.tolist(), 'room': self.room, 'hub': self.hub,
                 'splat': None if self.room else '/assets/splat/counter_aligned.splat',
                 'tasks': list(brain.B['describe'].keys()), 'button': self.d.site_xpos[k.button].tolist()}
 

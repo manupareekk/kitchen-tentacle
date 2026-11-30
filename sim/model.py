@@ -22,6 +22,12 @@ BAR_H = 0.085   # lid handle bar height above lid top
 CROCK_R, CROCK_H = 0.05, 0.12
 SPOON_L = 0.30
 SALT_R, SALT_H = 0.024, 0.095
+JAR_R, JAR_H = 0.075, 0.20
+JAR_XML = '''<body name="jar" pos="{pos}">
+      <freejoint name="jar"/>
+      <geom name="jar" type="cylinder" size="{r} {h}" mass="0.9" rgba="0.80 0.86 0.90 0.9" condim="6" friction="1.0 0.02 0.01"/>
+      <geom name="jar_lid" type="cylinder" pos="{cap}" size="{r} 0.01" mass="0.05" rgba="0.55 0.40 0.25 1"/>
+    </body>'''
 
 
 def f(*v):
@@ -125,6 +131,79 @@ def arm(p='', x0=0.0, xr=(-0.9, 0.9), rgba=None, room=False):
         contact=f'<exclude body1="{p}hub" body2="{p}link0"/>')
 
 
+HUB_ARMS = [('a_', 0.0, '0.85 0.38 0.30 1'), ('b_', 2.0944, '0.90 0.55 0.26 1'), ('c_', 4.1888, '0.78 0.30 0.42 1')]
+HUB_R, HUB_SPLAY = 0.07, 0.22
+
+
+def quat_zx(az, ax):
+    """Quaternion (w x y z) for a yaw az about z followed by a roll ax about the new x."""
+    cz, sz, cx, sx = math.cos(az / 2), math.sin(az / 2), math.cos(ax / 2), math.sin(ax / 2)
+    return f(cz * cx, cz * sx, sz * sx, sz * cx)
+
+
+def tentacle_act(p):
+    tendons, acts = [], []
+    for k, (a, b) in enumerate(SECTIONS):
+        for ax in 'xy':
+            tendons.append(f'<fixed name="{p}s{k}{ax}">' + ''.join(f'<joint joint="{p}j{ax}{i}" coef="1"/>' for i in range(a, b)) + '</fixed>')
+            kp = [60, 40, 16, 12][k]
+            lim = 0.55 * (b - a) if k < 2 else 1.15 * (b - a)
+            acts.append(f'<position name="{p}a_s{k}{ax}" tendon="{p}s{k}{ax}" kp="{kp}" kv="{kp * 0.05:.2f}" ctrlrange="{-lim:.2f} {lim:.2f}" forcerange="-{kp * 1.2:.1f} {kp * 1.2:.1f}"/>')
+    acts += [f'<adhesion name="{p}suck{i}" body="{p}link{i}" ctrlrange="0 1" gain="4"/>' for i in SUCKER_LINKS]
+    return tendons, acts
+
+
+def hub_arm():
+    """One light gantry (2040 extrusion bridge, belt-driven V-wheel carriage, winch drop, pan + tilt wrist) carrying
+    a hub with three tentacles on its rim, 120 degrees apart and splayed outward like a soft multi-finger gripper."""
+    tendons, acts, mounts, eq = [], [], [], []
+    for p, az, rgba in HUB_ARMS:
+        t, a = tentacle_act(p); tendons += t; acts += a
+        mounts.append(f'<body name="{p}tentacle" pos="{f(HUB_R * math.cos(az), HUB_R * math.sin(az), -0.062)}" quat="{quat_zx(az - math.pi / 2, HUB_SPLAY)}">'
+                      f'<geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/>\n{tentacle(p, rgba)}\n</body>')
+        eq += [f'<weld name="grip_{p}{o}" body1="{p}link15" body2="{o}" active="false" solref="0.01 1"/>' for o in ('lid', 'salt', 'spoon')]
+        mounts.append(f'<geom class="hw" type="box" pos="{f(0.045 * math.cos(az + 1.0472), 0.045 * math.sin(az + 1.0472), 0.012)}" euler="0 0 {az:.4f}" size="0.021 0.021 0.019" material="servo"/>')
+    eq.append('<weld name="grip_hub_jar" body1="hub" body2="jar" active="false" solref="0.01 1"/>')
+    gantry = ['<position name="a_gx" joint="gx" kp="3000" kv="300" ctrlrange="-1.3 1.3"/>',
+              '<position name="a_gy" joint="gy" kp="2000" kv="200" ctrlrange="-0.7 0.7"/>',
+              '<position name="a_drop" joint="drop" kp="2500" kv="250" ctrlrange="0 0.85"/>',
+              '<position name="a_twist" joint="twist" kp="40" kv="4" ctrlrange="-6.3 6.3"/>',
+              '<position name="a_tilt" joint="tilt" kp="300" kv="20" ctrlrange="-0.5 0.5"/>']
+    nema = lambda pos: f'<geom class="hw" type="box" pos="{pos}" size="0.021 0.021 0.024" material="servo"/>'
+    hw_bridge = ''.join(f'<geom class="hw" type="box" pos="{f(0, sy * RAIL_Y, 0.05)}" size="0.05 0.03 0.004" material="alu"/>'
+                        f'<geom class="hw" type="cylinder" pos="{f(0.035, sy * (RAIL_Y - 0.016), 0.03)}" size="0.012 0.006" material="belt"/>'
+                        f'<geom class="hw" type="cylinder" pos="{f(-0.035, sy * (RAIL_Y - 0.016), 0.03)}" size="0.012 0.006" material="belt"/>'
+                        + nema(f(0, sy * (RAIL_Y - 0.06), 0.03)) for sy in (-1, 1))
+    hw_bridge += ''.join(f'<geom class="hw" type="box" pos="{f(sx * 0.012, 0, 0)}" size="0.001 0.70 0.003" material="belt"/>' for sx in (-1, 1))
+    hw_bridge += nema(f(0, 0.66, -0.045))
+    body = f'''<body name="bridge" pos="{f(0, 0, RAIL_Z)}">
+      <joint name="gx" type="slide" axis="1 0 0" range="-1.3 1.3" damping="40" armature="2"/>
+      <geom name="bridge_ext" type="box" size="0.01 0.80 0.02" class="rail" mass="1.2" material="alu"/>
+      <geom class="hw" type="box" size="0.0105 0.80 0.003" material="servo"/>{hw_bridge}
+      <body name="carriage" pos="0 0 -0.035">
+        <joint name="gy" type="slide" axis="0 1 0" range="-0.7 0.7" damping="30" armature="1"/>
+        <geom type="box" size="0.05 0.045 0.004" class="rail" mass="0.4" material="alu"/>
+        <geom class="hw" type="cylinder" pos="0 0.07 -0.015" euler="0 1.5708 0" size="0.03 0.03" material="drum"/>
+        {nema("0.055 0.07 -0.015")}
+        <site name="spool" pos="0 0 -0.02" size="0.005"/>
+        <body name="hub" pos="0 0 -0.12">
+          <joint name="drop" type="slide" axis="0 0 -1" range="0 0.85" damping="25" armature="1"/>
+          <joint name="twist" type="hinge" axis="0 0 1" range="-6.3 6.3" damping="0.6" armature="0.02"/>
+          <joint name="tilt" type="hinge" axis="1 0 0" range="-0.5 0.5" damping="0.6" armature="0.02"/>
+          <geom name="hub" type="cylinder" pos="0 0 -0.02" size="0.095 0.035" class="rail" mass="0.9" material="drum"/>
+          <geom class="hw" type="cylinder" pos="0 0 0.025" size="0.03 0.012" material="servo"/>
+          <site name="hub_top" pos="0 0 0.037" size="0.005"/>
+          <site name="hub_grip" pos="0 0 -0.30" size="0.005"/>
+          {"".join(mounts)}
+        </body>
+      </body>
+    </body>'''
+    return dict(body=body,
+                tendon='<spatial name="cable" width="0.003" rgba="0.1 0.1 0.1 1"><site site="spool"/><site site="hub_top"/></spatial>\n    ' + '\n    '.join(tendons),
+                act='\n    '.join(gantry + acts), eq='\n    '.join(eq),
+                contact=''.join(f'<exclude body1="hub" body2="{p}link0"/><exclude body1="hub" body2="{p}link1"/>' for p, _, _ in HUB_ARMS))
+
+
 def bridge_hardware(p):
     """Visual drive hardware on a bridge: end trucks on the linear guides, rack pinion servos, Y belt, cable chain."""
     g = []
@@ -144,8 +223,9 @@ def bridge_hardware(p):
     return ''.join(g)
 
 
-def room_xml():
-    """Static kitchen room around the island: walls, ceiling, back counter run, sink, fridge, ceiling rail system."""
+def room_xml(light=False):
+    """Static kitchen room around the island: walls, ceiling, back counter run, sink, fridge, ceiling rail system.
+    light=True: consumer rails (2040 extrusion on ceiling brackets + GT2 belt) instead of guide rail + gear rack."""
     L = RAIL_HALF_ROOM
     g = []
     box = lambda n, c, s, m, extra='': g.append(f'<geom name="{n}" type="box" pos="{f(*c)}" size="{f(*s)}" material="{m}" {extra}/>')
@@ -173,8 +253,10 @@ def room_xml():
         box(f'upper{x:+.0f}', (x, 1.68, 1.85), (0.45, 0.17, 0.35), 'cabinet', 'contype="0" conaffinity="0"')
     box('fridge', (1.75, 1.42, 0.95), (0.42, 0.4, 0.95), 'steel', 'contype="0" conaffinity="0"')
     box('fridge_gap', (1.75, 1.015, 1.25), (0.42, 0.004, 0.004), 'chain', 'contype="0" conaffinity="0"')
+    if light:
+        g.append(light_rails_xml(L))
     # ceiling rail system: unistrut + hanger rods, extrusion, linear guide, gear rack, cable tray
-    for sy in (-1, 1):
+    for sy in (() if light else (-1, 1)):
         y = sy * RAIL_Y
         box(f'strut{sy:+d}', (0, y, ROOM_CEIL - 0.02), (L + 0.05, 0.022, 0.02), 'strut', 'contype="0" conaffinity="0"')
         box(f'rail{sy:+d}', (0, y, RAIL_Z + 0.086), (L, 0.02, 0.04), 'alu', 'contype="0" conaffinity="0"')
@@ -197,6 +279,23 @@ def room_xml():
     return lights + '\n    ' + '\n    '.join(x for x in g if x)
 
 
+def light_rails_xml(L):
+    """2040 aluminium extrusion rails hung from the ceiling on short drop brackets, GT2 belt along each, end idlers."""
+    g = []
+    for sy in (-1, 1):
+        y = sy * RAIL_Y
+        g.append(f'<geom name="xrail{sy:+d}" type="box" pos="{f(0, y, RAIL_Z + 0.05)}" size="{f(L, 0.01, 0.02)}" material="alu" contype="0" conaffinity="0"/>')
+        g.append(f'<geom name="xslot{sy:+d}" type="box" pos="{f(0, y, RAIL_Z + 0.05)}" size="{f(L, 0.0105, 0.003)}" material="servo" contype="0" conaffinity="0"/>')
+        g.append(f'<geom name="xbelt{sy:+d}" type="box" pos="{f(0, y - sy * 0.016, RAIL_Z + 0.05)}" size="{f(L - 0.03, 0.001, 0.003)}" material="belt" contype="0" conaffinity="0"/>')
+        for k in range(5):
+            x = -L + 0.1 + k * (2 * L - 0.2) / 4
+            g.append(f'<geom name="bracket{sy:+d}_{k}" type="box" pos="{f(x, y, (RAIL_Z + 0.07 + ROOM_CEIL) / 2)}" size="{f(0.015, 0.012, (ROOM_CEIL - RAIL_Z - 0.07) / 2)}" material="alu" contype="0" conaffinity="0"/>')
+            g.append(f'<geom name="bplate{sy:+d}_{k}" type="box" pos="{f(x, y, ROOM_CEIL - 0.004)}" size="0.04 0.03 0.004" material="alu" contype="0" conaffinity="0"/>')
+        for sx in (-1, 1):
+            g.append(f'<geom name="idler{sy:+d}{sx:+d}" type="cylinder" pos="{f(sx * (L - 0.02), y - sy * 0.016, RAIL_Z + 0.05)}" size="0.012 0.006" material="steel" contype="0" conaffinity="0"/>')
+    return '\n    '.join(g)
+
+
 ROOM_ASSETS = '''
     <material name="alu" rgba="0.70 0.72 0.75 1" specular="0.6" shininess="0.6"/>
     <material name="servo" rgba="0.12 0.12 0.14 1" specular="0.4"/>
@@ -215,7 +314,8 @@ ROOM_ASSETS = '''
     <material name="lamp" rgba="1 0.97 0.9 1" emission="1"/>'''
 
 
-def build(room=False):
+def build(room=False, hub=False):
+    room = room or hub
     W = WORLD
     cz = W['counter_z']
     st = W['stove']
@@ -224,9 +324,9 @@ def build(room=False):
     top = cz + 2 * shz
     bx, by = sx + 0.13 * math.cos(st['yaw']) - (-0.10) * math.sin(st['yaw']), sy + 0.13 * math.sin(st['yaw']) + (-0.10) * math.cos(st['yaw'])
     cr = W['crock']['pos']
-    sl = W['salt']['pos']
+    sl = W['hub_salt'] if hub else W['salt']['pos']  # hub: away from the lid path and the jar's put-down spot
     lid_z = top + POT_H + 0.003
-    arms = [arm(*a_[:3], rgba=a_[3], room=True) for a_ in ARMS_ROOM] if room else [arm()]
+    arms = [hub_arm()] if hub else [arm(*a_[:3], rgba=a_[3], room=True) for a_ in ARMS_ROOM] if room else [arm()]
     OLD_FLOOR = f'''<geom name="floor" type="plane" size="3 3 0.05" class="hidden"/>
     <geom name="counter" type="box" pos="{f(-0.10, -0.05, cz / 2)}" euler="0 0 0.785" size="{f(0.62, 0.62, cz / 2)}" class="hidden"/>'''
     OLD_GANTRY = f'''<geom name="ceiling_l" type="box" pos="{f(0, -0.76, RAIL_Z + 0.02)}" size="0.95 0.025 0.02" class="rail"/>
@@ -258,7 +358,7 @@ def build(room=False):
   <worldbody>
     <light name="key" pos="0.3 -0.6 2.6" dir="-0.1 0.3 -1" diffuse="0.8 0.8 0.8" castshadow="true"/>
     <light name="fill" pos="-1 1 2.5" dir="0.4 -0.4 -1" diffuse="0.35 0.35 0.35" castshadow="false"/>
-    {room_xml() if room else OLD_FLOOR}
+    {room_xml(light=hub) if room else OLD_FLOOR}
     <geom name="mitt" type="box" pos="{f(*WORLD["lid_rest"], cz + 0.008)}" size="0.10 0.08 0.008" class="hidden"/>
     <!-- induction cooktop -->
     <body name="stove" pos="{f(sx, sy, cz + shz)}" euler="0 0 {st['yaw']}">
@@ -305,6 +405,7 @@ def build(room=False):
       <site name="salt_grip" pos="0 0 0.005" size="0.006"/>
       <site name="salt_cap" pos="{f(0, 0, SALT_H / 2 + 0.016)}" size="0.005"/>
     </body>
+    {JAR_XML.format(pos=f(*WORLD['jar']['pos'], cz + JAR_H / 2 + 0.001), r=JAR_R, h=JAR_H / 2, cap=f(0, 0, JAR_H / 2 + 0.01)) if hub else ''}
     {'' if room else OLD_GANTRY}
     {J("body")}
   </worldbody>
@@ -321,20 +422,20 @@ def build(room=False):
     {J("eq")}
   </equality>
   <sensor>
-    <framepos name="tip_pos" objtype="site" objname="tip"/>
+    <framepos name="tip_pos" objtype="site" objname="{'a_tip' if hub else 'tip'}"/>
   </sensor>
 </mujoco>'''
 
 
-def write(path=None, room=False):
-    path = path or os.path.join(ROOT, 'assets', 'room.xml' if room else 'scene.xml')
-    open(path, 'w').write(build(room))
+def write(path=None, room=False, hub=False):
+    path = path or os.path.join(ROOT, 'assets', 'hub.xml' if hub else 'room.xml' if room else 'scene.xml')
+    open(path, 'w').write(build(room, hub))
     return path
 
 
 if __name__ == '__main__':
     import mujoco
     import sys
-    p = write(room='room' in sys.argv)
+    p = write(room='room' in sys.argv, hub='hub' in sys.argv)
     m = mujoco.MjModel.from_xml_path(p)
     print(p, 'nq', m.nq, 'nv', m.nv, 'nu', m.nu, 'nbody', m.nbody)

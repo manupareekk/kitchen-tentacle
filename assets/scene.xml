@@ -106,6 +106,7 @@
       <site name="salt_grip" pos="0 0 0.005" size="0.006"/>
       <site name="salt_cap" pos="0.0000 0.0000 0.0635" size="0.005"/>
     </body>
+    
     <geom name="ceiling_l" type="box" pos="0.0000 -0.7600 2.2400" size="0.95 0.025 0.02" class="rail"/>
     <geom name="ceiling_r" type="box" pos="0.0000 0.7600 2.2400" size="0.95 0.025 0.02" class="rail"/>
     <geom name="hanger1" type="cylinder" pos="-0.8000 -0.7600 2.5600" size="0.0120 0.3400" class="rail"/>

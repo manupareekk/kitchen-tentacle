@@ -13,7 +13,7 @@ from aiohttp import web
 from session import Sim
 
 
-SIM = Sim(room=os.environ.get('ROOM') == '1')
+SIM = Sim(room=os.environ.get('ROOM') == '1', hub=os.environ.get('HUB') == '1')
 
 
 async def ws_handler(request):

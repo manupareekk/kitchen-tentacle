@@ -1,6 +1,7 @@
 """Render the three-arm room video: sim/team.py's routine in the full synthetic room (no splat).
+With --hub: sim/hub.py's one-gantry, three-tentacle hub doing the soup routine, then the flour jar.
 
-    MUJOCO_GL=egl python tools/room_video.py /tmp/roomvid
+    MUJOCO_GL=egl python tools/room_video.py /tmp/roomvid [--hub]
     python tools/compose.py /tmp/roomvid room.mp4 --speed 2.4x --title "Three octopus arms, one ceiling" --sub "..."
 """
 import json, math, os, sys
@@ -10,19 +11,21 @@ import numpy as np, mujoco
 from PIL import Image
 from video import W, H, STEP, project, mj_cam
 from team import Team
+from hub import Hub
 
 SHOTS = {'rails': ((-1.6, -1.75, 1.05), (0.25, 0.35, 2.05), 70), 'wide': ((1.85, -2.05, 1.62), (-0.05, 0.3, 1.55), 74),
          'close': ((0.78, -0.78, 1.72), (0.12, 0.24, 1.25), 56)}
-CLOSE = {'stir', 'salt'}
+CLOSE = {'stir', 'salt', 'jar', 'lid_off', 'lid_on'}
 
 
-def main(out):
+def main(out, hub=False):
     os.makedirs(out, exist_ok=True)
-    T = Team(log=lambda s: None); m, d, k = T.m, T.d, T.c
+    T = Hub(log=lambda s: None) if hub else Team(log=lambda s: None); m, d, k = T.m, T.d, T.c
     m.vis.global_.offwidth, m.vis.global_.offheight = W, H
     ren = mujoco.Renderer(m, H, W)
     T.msgs += [{'t': 0, 'who': 'you', 'text': 'make soup, all three arms'},
-               {'t': 0, 'who': 'brain', 'text': 'OK: right arm burner + lid, left arm salt, middle arm stirs.'}]
+               {'t': 0, 'who': 'brain', 'text': 'OK: arm A burner + lid, arm B stirs, arm C salts.' if hub else
+                'OK: right arm burner + lid, left arm salt, middle arm stirs.'}]
     salt_site = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, 'salt_cap')
     steam, salt = [], []; rng = np.random.default_rng(0); seen = 0
     meta = open(os.path.join(out, 'frames.jsonl'), 'w'); st = {'i': 0, 'shot': 'rails', 'cut': 0}
@@ -63,14 +66,21 @@ def main(out):
 
     for _ in range(30): frame()
     n = 0
-    for _ in T.routine():
+    def story():
+        yield from T.routine()
+        if hub:
+            T.msgs += [{'t': d.time, 'who': 'you', 'text': 'move the flour jar to the front'},
+                       {'t': d.time, 'who': 'brain', 'text': 'OK: all three arms wrap the jar, the hub carries it.'}]
+            yield from T.jar()
+    for _ in story():
         T.R.step(); n += 1
         if n % STEP == 0: frame()
         if st['i'] % 300 == 0 and n % STEP == 0: print('frame', st['i'], round(d.time, 1), T.phase, flush=True)
     for _ in range(45): T.R.step(); T.R.step(); frame()
     meta.close(); json.dump(sorted(T.msgs, key=lambda x: x['t']), open(os.path.join(out, 'msgs.json'), 'w'))
-    print('frames', st['i'], 'min bridge gap', round(T.min_gap, 3), T.min_gap_at, 'lid', k.lid_on(), 'stove', k.stove_on)
+    gap = '' if hub else f'min bridge gap {T.min_gap:.3f} {T.min_gap_at}'
+    print('frames', st['i'], gap, 'lid', k.lid_on(), 'stove', k.stove_on, 'jar', k.bpos('jar').round(3) if hub else '')
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], hub='--hub' in sys.argv)

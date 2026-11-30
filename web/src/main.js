@@ -56,10 +56,12 @@ function geomMesh(g) {
 }
 function build(s) {
   pot = s.pot;
+  if (s.hub) { const b = document.createElement('button'); b.textContent = 'pick up the flour jar with all three arms'; b.onclick = () => send({ cmd: b.textContent }); $('chips').prepend(b); }
   if (s.room) { const b = document.createElement('button'); b.textContent = 'make soup, all three arms'; b.onclick = () => send({ cmd: b.textContent }); $('chips').prepend(b); }
   bodies = s.bodies.map(() => { const o = new THREE.Group(); scene.add(o); return o; });
   if (!qs.has('onlysplat')) for (const g of s.geoms) { const m = geomMesh(g); if (m) bodies[g.body].add(m); }
-  if (s.room) $('title').innerHTML = 'kitchen-tentacle<small>three octopus arms on ceiling rails · MuJoCo full-room sim</small>';
+  if (s.room) $('title').innerHTML = s.hub ? 'kitchen-tentacle<small>three octopus arms on one hub · light ceiling gantry · MuJoCo</small>'
+    : 'kitchen-tentacle<small>three octopus arms on ceiling rails · MuJoCo full-room sim</small>';
   if (s.room) for (const b of bodies) b.traverse((o) => { if (/^(wall|room_|upper|fridge|window|back_)/.test(o.userData.name || '')) o.castShadow = false; });
   if (s.room && !qs.get('cam')) {
     camera.position.set(2.0, -2.1, 1.75); controls.target.set(-0.05, 0.3, 1.5); controls.update();
