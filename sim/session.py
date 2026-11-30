@@ -1,6 +1,6 @@
 """Stateful sim session shared by the live server and the video renderer: queue plain-English commands,
 step the kitchen + tentacle, and keep a chat log."""
-import threading, time
+import re, threading, time
 import numpy as np, mujoco
 import model, brain
 from kitchen import Kitchen, GraspFailed
@@ -42,7 +42,7 @@ class Sim:
             if t == 'stove_on': stove = True
             if t == 'stove_off': stove = False
             if t == 'team': lid, stove = True, False  # the three-arm routine ends covered with the burner off
-        if self.room and any(w in text.lower() for w in ('all three', 'all arms', 'team', 'together')):
+        if self.room and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
             plan, reply = ['team'], 'OK: right arm burner + lid, left arm salt, middle arm stirs.'
         else:
             plan, reply = brain.parse(text, lid_on=lid, stove_on=stove)
