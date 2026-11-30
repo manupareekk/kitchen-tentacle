@@ -81,6 +81,7 @@ class Team:
     REST = {'salt': lambda k: k.salt_home + [0, 0, 0.004], 'lid': lambda k: k.lid_rest}
 
     def routine(self):
+        auto, self.c.autonomy = self.c.autonomy, False  # the routine handles a boiling pot itself
         try:
             yield from self._routine()
         except GraspFailed:
@@ -90,8 +91,13 @@ class Team:
                 yield from self.par(*(self.park(q, pos or self.arm[q].home_pos) for q, pos in self.CLEAR[p].items()))
                 if k.held in self.REST: yield from k.carry(self.REST[k.held](k), dur=3.0, lift=0.08)
                 yield from k.release()
+            if self.c.stove_on:
+                yield from self.seq(self.park('l_', self.arm['l_'].home_pos), self.park('', self.CLEAR['r_'][''], 2.5),
+                                    self.arm['r_'].poke(False))
             self.phase = 'done'
             raise
+        finally:
+            self.c.autonomy = auto
 
     def _routine(self):
         """Stove + lid (right) while salt is fetched (left); stir (middle); salt (left); stove off + lid (right)."""
