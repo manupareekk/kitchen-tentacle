@@ -49,8 +49,9 @@ class Sim:
             if t == 'stove_off': stove = False
             if t == 'team': lid, stove = True, False  # the three-arm routine ends covered with the burner off
         if self.hub and re.search(r'\b(jar|flour|canister)\b', text.lower()):
-            plan, reply = ['jar'], 'OK: all three arms wrap the flour jar and the hub carries it.'
-        elif self.hub and re.search(r'\b(all three|all arms|team|together|soup)\b', text.lower()):
+            rest, more = brain.parse(text, lid_on=lid, stove_on=stove)  # keep any other clause ("... then turn the stove off")
+            plan, reply = ['jar'] + rest, 'OK: all three arms wrap the flour jar and the hub carries it.' + (' Then ' + more[4:] if rest else '')
+        elif self.hub and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
             plan, reply = ['team'], 'OK: arm A burner + lid, arm B stirs, arm C salts.'
         elif self.room and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
             plan, reply = ['team'], 'OK: right arm burner + lid, left arm salt, middle arm stirs.'
