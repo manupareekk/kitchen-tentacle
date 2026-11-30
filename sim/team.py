@@ -98,10 +98,12 @@ class Team:
         c, r, l = self.c, self.arm['r_'], self.arm['l_']
         self.phase = 'stove + lid | fetch salt'
         yield from self.par(
-            self.seq(self.park('', [0.15, 0.62, 1.6], 2.0),  # wait between the busy outer arms
-                     self.wait_until(lambda: self.bridges()[0] < -0.4), self.park('', [0.0, 0.62, 1.6], 1.5)),
+            self.seq(self.park('', [0.12, 0.62, 1.6], 2.0),  # wait between the busy outer arms
+                     self.wait_until(lambda: self.bridges()[2] > 0.9), self.park('', [0.26, 0.62, 1.6], 1.0),
+                     self.wait_until(lambda: l.held == 'salt' and self.bridges()[0] < -0.3), self.park('', [0.0, 0.62, 1.6], 1.5)),
             self.seq(r.poke(True), r.lid_off(), self.park('r_', r.home_pos)),
-            self.seq(l.grasp('salt'), l.carry(np.array([-0.5, 0.12, 1.25]), dur=2.5, lift=0.1)))
+            self.seq(self.wait_until(lambda: self.bridges()[1] > 0.24),  # middle bridge has made room
+                     l.grasp('salt'), l.carry(np.array([-0.5, 0.12, 1.25]), dur=2.5, lift=0.1)))
         self.phase = 'stir'
         yield from c.stir()
         self.phase = 'salt'
