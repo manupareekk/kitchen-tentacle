@@ -81,7 +81,7 @@ class Team:
     REST = {'salt': lambda k: k.salt_home + [0, 0, 0.004], 'lid': lambda k: k.lid_rest}
 
     def routine(self):
-        auto, self.c.autonomy = self.c.autonomy, False  # the routine handles a boiling pot itself
+        self.c.auto_paused = True  # the routine handles a boiling pot itself
         try:
             yield from self._routine()
         except GraspFailed:
@@ -97,7 +97,7 @@ class Team:
             self.phase = 'done'
             raise
         finally:
-            self.c.autonomy = auto
+            self.c.auto_paused = False
 
     def _routine(self):
         """Stove + lid (right) while salt is fetched (left); stir (middle); salt (left); stove off + lid (right)."""

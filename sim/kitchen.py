@@ -43,7 +43,7 @@ class Kitchen:
         self.salt_home = np.array([*WORLD['salt']['pos'], cz + SALT_H / 2 + 0.002])
         self.crock = np.array([*WORLD['crock']['pos'], cz])
         if world is None: self._stove, self._temp = False, 20.0
-        self.autonomy = True; self.auto_fired = False
+        self.autonomy = True; self.auto_fired = False; self.auto_paused = False
         self.held = None; self.queue = []; self.events = []
         self.button = self.site('button')
         self.hand_bodies = {self.body(f'{prefix}link{i}') for i in range(20)}
@@ -77,7 +77,7 @@ class Kitchen:
         self.d.xfrc_applied[lid] = 0
         if self.boiling() and self.lid_on() and self.held != 'lid':
             if int(self.d.time * 7) % 3 == 0: self.d.xfrc_applied[lid, 2] = 2.6
-            if self.autonomy and not self.auto_fired:
+            if self.autonomy and not self.auto_fired and not self.auto_paused:
                 self.auto_fired = True
                 self.say('Pot is boiling with the lid on: taking the lid off, stirring, turning the heat off.')
                 self.queue[:0] = ['lid_off', 'stir', 'stove_off']
