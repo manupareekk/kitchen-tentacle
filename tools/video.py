@@ -89,7 +89,7 @@ def main(shots_dir, out):
         # particles: steam off a hot pot, salt grains on each shake
         dt = STEP * 0.02; pot = k.pot
         heat = max(0.0, (k.temp - 60) / 40); lid = k.lid_on()
-        for _ in range(rng.poisson(heat * (2 if lid else 10))):
+        for _ in range(rng.poisson(heat * (1 if lid else 4))):
             r_, th = math.sqrt(rng.random()) * 0.08, rng.random() * 6.28
             steam.append([pot[0] + r_ * math.cos(th), pot[1] + r_ * math.sin(th), pot[2] + 0.12, 1.8 + rng.random()])
         for s in steam: s[0] += rng.normal(0, 0.003); s[1] += rng.normal(0, 0.003); s[2] += 0.12 * dt; s[3] -= dt
@@ -99,7 +99,7 @@ def main(shots_dir, out):
             for _ in range(25): salt.append([*c, *rng.normal(0, 0.06, 2), -0.3 - 0.3 * rng.random(), 1.0])
         for s in salt: s[5] -= 4.9 * dt; s[0] += s[3] * dt; s[1] += s[4] * dt; s[2] += s[5] * dt; s[6] -= dt
         salt[:] = [s for s in salt if s[6] > 0 and s[2] > pot[2] + 0.1]
-        for group, col, base_r, alpha in ((steam, 255, 0.018, 0.22), (salt, 250, 0.0035, 0.9)):
+        for group, col, base_r, alpha in ((steam, 245, 0.022, 0.07), (salt, 250, 0.0035, 0.9)):
             if not group: continue
             X = np.array([g[:3] for g in group]); px, py, z, kk = project(X, sh)
             for x, y, zz, g in zip(px, py, z, group):
