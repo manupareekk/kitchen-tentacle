@@ -7,6 +7,9 @@ from kitchen import Kitchen, GraspFailed
 from control import CTRL_DT
 
 
+JAR_RE = r'\b(jar|flour|canister)\b'
+
+
 class Sim:
     def __init__(self, room=False, hub=False):
         """room=True: three arms in the full synthetic room (sim/team.py) instead of one arm over the splat counter.
@@ -48,9 +51,18 @@ class Sim:
             if t == 'stove_on': stove = True
             if t == 'stove_off': stove = False
             if t == 'team': lid, stove = True, False  # the three-arm routine ends covered with the burner off
-        if self.hub and re.search(r'\b(jar|flour|canister)\b', text.lower()):
-            rest, more = brain.parse(text, lid_on=lid, stove_on=stove)  # keep any other clause ("... then turn the stove off")
-            plan, reply = ['jar'] + rest, 'OK: all three arms wrap the flour jar and the hub carries it.' + (' Then ' + more[4:] if rest else '')
+        if self.hub and re.search(JAR_RE, text.lower()):
+            plan, said = [], []  # jar clauses go to the whole hub, the rest through the brain, in the order given
+            for c in brain.split(text):
+                if re.search(JAR_RE, c): plan.append('jar'); said.append('all three arms carry the flour jar')
+                else:
+                    p, r = brain.parse(c, lid_on=lid, stove_on=stove)
+                    for t in p:
+                        if t in ('lid_off', 'lid_on'): lid = t == 'lid_on'
+                        if t in ('stove_on', 'stove_off'): stove = t == 'stove_on'
+                    plan += p
+                    if p: said.append(r.removeprefix('OK: ').rstrip('.'))
+            reply = 'OK: ' + ', then '.join(said) + '.'
         elif self.hub and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
             plan, reply = ['team'], 'OK: arm A burner + lid, arm B stirs, arm C salts.'
         elif self.room and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
