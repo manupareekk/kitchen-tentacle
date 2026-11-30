@@ -53,7 +53,7 @@ class Hub:
 
     def lead(self, p):
         """Hand the gantry to arm p: the old leader coils up, p uncoils, then p's IK takes over."""
-        if self.leader == p and self.bot[p].lead: return
+        if self.leader == p and self.bot[p].lead and all(self.pose[q] == 'stow' for q in ARMS if q != p): return
         old = self.leader
         if self.bot[old].lead:
             yield from self.arm[old].transit()  # lift clear before the old leader coils up
