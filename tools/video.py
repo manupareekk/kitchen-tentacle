@@ -70,12 +70,14 @@ def main(shots_dir, out):
     ren = mujoco.Renderer(m, H, W)
     steam, salt = [], []; rng = np.random.default_rng(0)
     meta = open(os.path.join(out, 'frames.jsonl'), 'w'); i = 0; step = 0; idle = None; t_mark = None; shot = 'wide'
+    cut = [-99]
     salt_site = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, 'salt_cap'); seen_salt = 0
 
     def frame():
         nonlocal i, shot, seen_salt
-        k = S.k; want = 'close' if S.task in CLOSE_TASKS else 'wide'
-        if want != shot: shot = want
+        k = S.k; near = np.linalg.norm(k.r.bot.tip_pos()[:2] - k.pot[:2]) < 0.3
+        want = 'close' if S.task in CLOSE_TASKS and near else 'wide'
+        if want != shot and i - cut[0] > 45: shot = want; cut[0] = i  # hold each shot >= 1.5 s
         sh = SHOTS[shot]; m.vis.global_.fovy = sh[2]; cam = mj_cam(sh)
         m.vis.global_.fovy = sh[2]
         ren.disable_depth_rendering(); ren.disable_segmentation_rendering()
