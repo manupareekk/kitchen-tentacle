@@ -99,7 +99,15 @@ class Kitchen:
         yield from self.r.hand(0, 0, 0.8)
         yield from self.r.move([-0.2, 0.5, 1.55], frame([1, 0, 0], Z), 2.5, 'full')
 
-    def grasp(self, name):
+    def grasp(self, name, tries=2):
+        for k in range(tries):
+            try:
+                return (yield from self._grasp_once(name))
+            except GraspFailed:
+                if k == tries - 1: raise
+                self.say(f'Retrying the {name}.')
+
+    def _grasp_once(self, name):
         r, b = self.r, self.r.bot
         W, R, t = self.grasp_frame(name)
         pre = W - 0.42 * t
