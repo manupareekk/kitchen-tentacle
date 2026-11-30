@@ -17,6 +17,7 @@ OPEN = (0.35, 0.0, 0.25, 0.0, 0.0, 0.0)
 SPREAD = (0.7, 0.0, 0.8, 0.0, 2.0, 2.0)
 WRAP = (-0.2, 0.0, -0.5, 0.0, -2.0, -2.5)  # proximal in a little, distal coils round the jar
 TUCK = (1.4, 0.0, 1.8, 0.0, HOOK, HOOK)  # holding something up and out of the way while another arm works
+PIN_WIN = np.array([0.10, 0.10, 0.03, 0.6])  # gantry freedom (x, y, drop, twist) while an arm holds
 THREAD_PITCH = 0.004   # cap rise per turn (m)
 CAP_TURNS = 0.75       # turns until the cap comes free
 THREAD_TORQUE = 0.25   # thread friction (N m): more than the jar's own grip on the counter, so it must be held
@@ -75,6 +76,9 @@ class Hub:
             self.bot[old].lead = False  # a holding arm freezes its sections; the hub is pinned so it isn't dragged
         yield from self.par(*(self.shape(q, STOW) for q in ARMS if q != p and q not in busy and self.pose[q] != 'stow'),
                             self.shape(p, (0, 0, 0, 0, 0, 0)) if self.pose[p] not in ('straight', 'hold', 'tuck') else None)
+        if self.pose[p] == 'tuck':
+            yield from self.shape(p, (0.3, 0.0, 0.3, 0.0, *self.bot[p].hand), 1.6)  # uncoil, keep the grip
+            self.pose[p] = 'straight'
         for q in ARMS:
             if q not in busy: self.pose[q] = 'straight' if q == p else 'stow'
         self.bot[p].take_lead(); self.leader = p
@@ -155,13 +159,13 @@ class Hub:
         rc = model.JAR_R + 0.03
         ring = lambda a, dz=0.02: self.c.bpos('jar_cap') + [rc * np.cos(a), rc * np.sin(a), dz]
         self._say(f'{ARMS[holder]} holds the jar, {ARMS[turner]} unscrews the cap.')
-        yield from self.lead(turner)
         a0 = np.arctan2(*(self.c.bpos('jar')[[1, 0]] - self.c.pot[[1, 0]]))  # B works on the side away from the stove
-        yield from kt.transit()
+        kh.say('Holding the jar.')
+        yield from self.hold(holder, 'jar')
+        self.pin()
+        yield from self.lead(turner); kt.r.bot.mode = 'none'
         yield from kt.r.hand(0.8, 0.8, 0.6)
-        yield from kt.r.move(ring(a0, 0.12), None, 3.0, 'none')
-        yield from kt.r.move(ring(a0, 0.05), None, 1.2)
-        yield from self.hug(holder, 'jar', self.c.bpos('jar')[2] - 0.02)
+        yield from kt.r.move(ring(a0, 0.05), None, 2.0)
         a = a0
         for _ in range(8):
             if not self.d.eq_active[self.eq_thread]: break
@@ -171,33 +175,89 @@ class Hub:
             self.turn_grip(turner, False)
             yield from kt.r.move(ring(a + np.pi / 2, 0.05), None, 0.5)
         if self.d.eq_active[self.eq_thread]:
-            self._say('The cap will not turn.'); yield from self.unhug(holder); raise GraspFailed('jar_cap')
+            self._say('The cap will not turn.'); self.unpin(); yield from self.let_go(holder); raise GraspFailed('jar_cap')
         yield from kt.r.move(ring(a + np.pi / 2), None, 0.6)
         kt.weld('jar_cap', True); kt.held = 'jar_cap'; kt.update_hold()
-        yield from kt.r.move(kt.r.bot.tp + [0, 0, 0.08], None, 1.0)
-        yield from self.unhug(holder)
+ 
+        yield from kt.r.move(kt.r.bot.tp + [0, 0, 0.03], None, 0.8)
+        self.unpin()
+        yield from self.tuck(turner)
+        yield from self.let_go(holder)
+        yield from self.lead(turner)
         put = self.c.bpos('jar') + 0.22 * np.array([np.cos(a0), np.sin(a0), 0]); put[2] = self.c.cz + model.CAP_H + 0.002
         yield from kt.carry(put, dur=2.5, lift=0.06)
         yield from kt.release()
         kt.say('Cap off.')
 
+    def hold(self, p, name):
+        """Arm p takes the gantry, wraps name in place (no lift) and keeps it: once another arm leads, p's sections
+        freeze and the grip stays on, so p steadies name while the other arm works."""
+        yield from self.lead(p)
+        k, b = self.arm[p], self.bot[p]; r = k.r
+        W, R, t = k.grasp_frame(name)
+        b.suck = 0
+        if not self.pinned:  # pinned: another arm is holding on, so come in short and low
+            yield from k.transit()
+            yield from r.hand(0, 0, 0.6)
+            yield from r.move(W - 0.30 * t + [0, 0, 0.14], R, 3.0, 'full')
+        else: yield from r.hand(0, 0, 0.6)
+        yield from r.move(W - 0.12 * t + [0, 0, 0.03], R, 1.6, 'full')
+        yield from r.hand(0.15, 0.15, 0.4)
+        W, R, t = k.grasp_frame(name)
+        yield from r.move(W, R, 1.6); yield from r.settle(0.006, 1.2)
+        b.suck = 1.0
+        yield from r.hand(HOOK, HOOK, 1.0); yield from r.wait(0.3)
+        k.weld(name, True); k.held = name; k.update_hold(); self.pose[p] = 'hold'
+
+    def let_go(self, p):
+        """p takes the gantry back, opens its grip in place and backs off."""
+        yield from self.lead(p)
+        yield from self.arm[p].release()
+        self.pose[p] = 'straight'
+
+    def pin(self, win=PIN_WIN):
+        """Keep the gantry within win of where it is now (x, y, drop, twist) for every arm's IK: an arm that is
+        holding something follows a few cm of hub motion on its soft sections, not a trip across the counter."""
+        q = np.array([self.d.ctrl[a] for a in self.base]); self.pinned = True
+        for b in self.R.bots:
+            b.lo[:4] = np.maximum(self.lo0[:4], q - win); b.hi[:4] = np.minimum(self.hi0[:4], q + win)
+
+    def unpin(self):
+        self.pinned = False
+        for b in self.R.bots: b.lo[:], b.hi[:] = self.lo0, self.hi0
+
     def stir_held(self, holder='c_'):
-        """B stirs while C wraps the pot so the spoon can't drag it round the burner."""
-        kb = self.arm['b_']
+        """B stirs while C holds a pot handle so the spoon can't drag the pot round the burner."""
+        kb, kh = self.arm['b_'], self.arm[holder]
         if self.c.lid_on(): yield from self.lid_aside()
         yield from self.lead('b_')
-        def during():
-            self.arm[holder].say('Holding the pot steady.')
-            yield from self.hug(holder, 'pot', self.c.bpos('pot')[2] + 0.07)
-        yield from kb.stir(during=during, after=lambda: self.unhug(holder))
+        kb.say('Getting the spoon.')
+        yield from kb.grasp('spoon')
+        yield from kb.r.move(kb.r.bot.tp + [0, 0, 0.22], None, 1.6)
+        yield from self.tuck('b_')
+        kh.say('Holding the pot steady.')
+        yield from self.hold(holder, self.nearest(holder, ('pot_l', 'pot_r')))
+        self.pin()
+        yield from self.lead('b_')
+        yield from kb.stir(fetch=False, put_back=False)
+        yield from self.tuck('b_')
+        self.unpin()
+        yield from self.let_go(holder)
+        yield from self.lead('b_')
+        yield from kb.spoon_back()
 
-    def salt_lid(self):
-        """A holds the lid up out of the way while C salts, then puts it back: no trips to a lid rest."""
-        put_back = self.c.lid_on()
-        if put_back: yield from self.lid_aside()
+    def salt_lid(self, put_back=True):
+        """A holds the lid up out of the way while C salts, then puts it back (or on the rest if the pot is to stay
+        open)."""
+        had = self.c.lid_on()
+        if had: yield from self.lid_aside()
         yield from self.lead('c_')
         yield from self.arm['c_'].salt()
+        if not had: return
         if put_back: yield from self.lid_back()
+        else:
+            yield from self.lead('a_')
+            yield from self.arm['a_'].carry(self.c.lid_rest); yield from self.arm['a_'].release()
 
     def lid_aside(self):
         """A lifts the lid off and keeps it up out of the way (no trip to a lid rest)."""
@@ -298,11 +358,30 @@ class Hub:
     def jar(self, to=(-0.62, 0.12)):
         yield from self.wrap_carry('jar', to, JAR_GRIP_DZ, self.c.cz + model.JAR_H / 2 + 0.004, 'flour jar')
 
-    def carry_pot(self, to=None):
-        """All three arms wrap the full pot (about 2.4 kg, more than one arm's tendons can lift) and the hub carries
-        it off the burner to the trivet."""
-        to = model.WORLD['hub_trivet'] if to is None else to
-        yield from self.wrap_carry('pot', to, JAR_GRIP_DZ + 0.06, self.c.cz + 0.012 + 0.002, 'pot')
+    def carry_pot(self, arms=('a_', 'c_'), to=None):
+        """Two arms take a handle each and the hub carries the full pot (about 2.4 kg) off the burner to the trivet."""
+        to = np.array(model.WORLD['hub_trivet'] if to is None else to, float)
+        p, q = arms
+        if self.nearest(p, ('pot_l', 'pot_r')) == 'pot_r': p, q = q, p
+        self.say_all('Lifting the pot off the burner together.')
+        yield from self.hold(p, 'pot_l')
+        self.pin()
+        yield from self.hold(q, 'pot_r')
+        self.unpin()
+        for k in (p, q): self.bot[k].lead = False
+        pot = self.c.bpos('pot'); x, y, dr, tw = [self.d.ctrl[a] for a in self.base]
+        dz = (self.c.cz + 0.012) - pot[2]  # trivet top vs burner top
+        tx, ty = x + to[0] - pot[0], y + to[1] - pot[1]
+        yield from self.base_move(x, y, dr - 0.12, tw, 1.8)
+        yield from self.base_move(tx, ty, dr - 0.12, tw, 3.5)
+        yield from self.base_move(tx, ty, dr - dz + 0.004, tw, 2.0)
+        for _ in range(int(0.4 / CTRL_DT)): yield
+        for k in (p, q):
+            self.arm[k].weld(self.arm[k].held, False); self.arm[k].held = None; self.bot[k].suck = 0
+        yield from self.par(self.shape(p, (*self.bot[p].vals()[4:], 0, 0), 0.8), self.shape(q, (*self.bot[q].vals()[4:], 0, 0), 0.8))
+        yield from self.base_move(tx, ty, dr - 0.3, tw, 2.0)
+        self.say_all('Pot is on the trivet.')
+        yield from self.par(self.stow(p), self.stow(q))
 
     def qadr(self, j): return self.m.jnt_qposadr[mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, j)]
 
