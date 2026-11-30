@@ -370,8 +370,8 @@
     <exclude body1="hub" body2="a_link0"/><exclude body1="hub" body2="a_link1"/><exclude body1="hub" body2="b_link0"/><exclude body1="hub" body2="b_link1"/><exclude body1="hub" body2="c_link0"/><exclude body1="hub" body2="c_link1"/>
   </contact>
   <actuator>
-    <position name="a_gx" joint="gx" kp="3000" kv="300" ctrlrange="-1.3 1.3"/>
-    <position name="a_gy" joint="gy" kp="2000" kv="200" ctrlrange="-0.7 0.7"/>
+    <position name="a_gx" joint="gx" kp="9000" kv="900" ctrlrange="-1.3 1.3"/>
+    <position name="a_gy" joint="gy" kp="7000" kv="700" ctrlrange="-0.7 0.7"/>
     <position name="a_drop" joint="drop" kp="2500" kv="250" ctrlrange="0 0.85"/>
     <position name="a_twist" joint="twist" kp="40" kv="4" ctrlrange="-6.3 6.3"/>
     <position name="a_tilt" joint="tilt" kp="300" kv="20" ctrlrange="-0.5 0.5"/>

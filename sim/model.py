@@ -164,8 +164,8 @@ def hub_arm():
         eq += [f'<weld name="grip_{p}{o}" body1="{p}link15" body2="{o}" active="false" solref="0.01 1"/>' for o in ('lid', 'salt', 'spoon')]
         mounts.append(f'<geom class="hw" type="box" pos="{f(0.045 * math.cos(az + 1.0472), 0.045 * math.sin(az + 1.0472), 0.012)}" euler="0 0 {az:.4f}" size="0.021 0.021 0.019" material="servo"/>')
     eq.append('<weld name="grip_hub_jar" body1="hub" body2="jar" active="false" solref="0.01 1"/>')
-    gantry = ['<position name="a_gx" joint="gx" kp="3000" kv="300" ctrlrange="-1.3 1.3"/>',
-              '<position name="a_gy" joint="gy" kp="2000" kv="200" ctrlrange="-0.7 0.7"/>',
+    gantry = ['<position name="a_gx" joint="gx" kp="9000" kv="900" ctrlrange="-1.3 1.3"/>',
+              '<position name="a_gy" joint="gy" kp="7000" kv="700" ctrlrange="-0.7 0.7"/>',
               '<position name="a_drop" joint="drop" kp="2500" kv="250" ctrlrange="0 0.85"/>',
               '<position name="a_twist" joint="twist" kp="40" kv="4" ctrlrange="-6.3 6.3"/>',
               '<position name="a_tilt" joint="tilt" kp="300" kv="20" ctrlrange="-0.5 0.5"/>']

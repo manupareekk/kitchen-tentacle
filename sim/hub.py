@@ -29,7 +29,9 @@ class Hub:
         self.c = Kitchen(m, d, log, runner=self.R, prefix='a_')
         self.arm = {'a_': self.c, **{p: Kitchen(m, d, log, prefix=p, world=self.c) for p in ('b_', 'c_')}}
         self.c.autonomy = False
-        for k in self.arm.values(): k.salt_home[:2] = model.WORLD['hub_salt']
+        for k in self.arm.values():
+            k.salt_home[:2] = model.WORLD['hub_salt']
+            k.heading['salt'] = (1, 0, 0)  # come in from -x: the default +y approach swings the stowed arms into the jar
         say = self.c.say; self.msgs = []
         for p, k in self.arm.items():
             k.events = self.c.events
@@ -87,7 +89,7 @@ class Hub:
 
     # --- base moves without IK (all three arms act together) -----------------
     def base_move(self, x, y, drop, twist=None, dur=2.5):
-        for b in self.R.bots: b.lead = False
+        for b in self.R.bots: b.lead = b.local = False
         q0 = np.array([self.d.ctrl[a] for a in self.base])
         q1 = np.array([x, y, drop, q0[3] if twist is None else twist])
         n = max(1, int(dur / CTRL_DT))

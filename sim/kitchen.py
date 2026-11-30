@@ -45,6 +45,7 @@ class Kitchen:
         if world is None: self._stove, self._temp = False, 20.0
         self.autonomy = True; self.auto_fired = False; self.auto_paused = False
         self.held = None; self.queue = []; self.events = []
+        self.heading = {}  # per-scene approach heading overrides for GRASP
         self.button = self.site('button')
         self.hand_bodies = {self.body(f'{prefix}link{i}') for i in range(20)}
         self.home_pos = [-0.2, 0.5, 1.55]
@@ -85,7 +86,7 @@ class Kitchen:
 
     # --- grasp geometry ------------------------------------------------------
     def grasp_frame(self, name):
-        sname, bname, col, rad, tpref, margin = GRASP[name]
+        sname, bname, col, rad, tpref, margin = GRASP[name]; tpref = self.heading.get(name, tpref)
         C = self.spos(sname); a = self.bmat(bname)[:, col]; tpref = np.array(tpref, float)
         if abs(a @ Z) > 0.7:
             if a @ Z < 0: a = -a
@@ -267,14 +268,17 @@ class Kitchen:
         yield from self.carry(self.pot + [0.0, 0.03, 0.17], dur=3.2, lift=0.06)
         R0 = r.bot.tR.copy(); p0 = r.bot.tp.copy(); t = -R0[:, 2]
         Rt = rot_about(t, 2.2) @ R0
-        yield from r.move(p0 + [0, 0, 0.04], Rt, 1.8)
+        r.bot.correct = False  # the tilt is a reflex, not a pose to servo onto: an integrator here winds up the gantry
+        yield from r.move(self.obj_to_wrist(self.pot + [0.0, 0.03, POT_H + 0.07], Rt), Rt, 2.2)  # shaker mouth just over the rim
         pt = r.bot.tp.copy()
         for _ in range(4):
             yield from r.move(pt - [0, 0, 0.035], Rt, 0.25)
             self.events.append((self.d.time, 'salt'))
             yield from r.move(pt, Rt, 0.25)
         yield from r.move(p0, R0, 1.6)
-        yield from self.carry(self.salt_home + [0, 0, 0.004], dur=3.0, lift=0.08)
+        r.bot.reset_integ(); r.bot.correct = True
+        yield from r.move(p0 + [0, 0, 0.08], R0, 1.0)  # clear the rim before heading home
+        yield from self.carry(self.salt_home + [0, 0, 0.004], dur=3.6, lift=0.1)
         yield from self.release()
 
     TASKS = {'lid_off': 'lid_off', 'lid_on': 'lid_on_task', 'stir': 'stir', 'salt': 'salt', 'home': 'home',
