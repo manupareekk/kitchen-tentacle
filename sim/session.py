@@ -41,6 +41,7 @@ class Sim:
             if t == 'lid_on': lid = True
             if t == 'stove_on': stove = True
             if t == 'stove_off': stove = False
+            if t == 'team': lid, stove = True, False  # the three-arm routine ends covered with the burner off
         if self.room and any(w in text.lower() for w in ('all three', 'all arms', 'team', 'together')):
             plan, reply = ['team'], 'OK: right arm burner + lid, left arm salt, middle arm stirs.'
         else:
