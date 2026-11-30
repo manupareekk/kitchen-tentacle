@@ -15,8 +15,9 @@ def split(text):
 
 def clause_tasks(c):
     out = []
-    for name, m in B['macros'].items():
-        if any(p in c for p in m['match']): return list(m['tasks'])
+    if not (OFF_RE.search(c) or re.search(r'\bstop\b', c)):
+        for name, m in B['macros'].items():
+            if any(p in c for p in m['match']): return list(m['tasks'])
     if OFF_RE.search(c): c = OFF_RE.sub(' turn off ', c)
     if ON_RE.search(c): c = ON_RE.sub(' turn on ', c)
     hits = []
