@@ -8,14 +8,18 @@ arms close around it together and the hub carries it.
 """
 import numpy as np, mujoco
 import model
-from control import Runner, CTRL_DT, frame, minjerk
-from kitchen import Kitchen, GraspFailed, Z
+from control import Runner, CTRL_DT, frame, minjerk, WEIGHT
+from kitchen import Kitchen, GraspFailed, Z, HOOK, GRASP
 
 ARMS = {'a_': 'Arm A', 'b_': 'Arm B', 'c_': 'Arm C'}
 STOW = (1.3, 0.0, 1.6, 0.0, 3.0, 3.5)  # s0x s0y s1x s1y, hand curl (s2, s3): coiled outward and up
 OPEN = (0.35, 0.0, 0.25, 0.0, 0.0, 0.0)
 SPREAD = (0.7, 0.0, 0.8, 0.0, 2.0, 2.0)
 WRAP = (-0.2, 0.0, -0.5, 0.0, -2.0, -2.5)  # proximal in a little, distal coils round the jar
+TUCK = (1.4, 0.0, 1.8, 0.0, HOOK, HOOK)  # holding something up and out of the way while another arm works
+THREAD_PITCH = 0.004   # cap rise per turn (m)
+CAP_TURNS = 0.75       # turns until the cap comes free
+THREAD_TORQUE = 0.25   # thread friction (N m): more than the jar's own grip on the counter, so it must be held
 HUB_Z0 = model.RAIL_Z - 0.035 - 0.12  # hub joint height at drop = 0
 
 
@@ -42,6 +46,12 @@ class Hub:
         self.base = [aid(n) for n in ('a_gx', 'a_gy', 'a_drop', 'a_twist')]
         self.leader = 'a_'; self.pose = {p: 'straight' for p in ARMS}; self.phase = 'idle'
         for p in ('b_', 'c_'): self.bot[p].lead = False
+        self.lo0, self.hi0 = self.bot['a_'].lo.copy(), self.bot['a_'].hi.copy(); self.pinned = False
+        bid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n)
+        self.jb, self.cb = bid('jar'), bid('jar_cap')
+        self.eq_thread = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, 'thread')
+        self.cap_turn, self.cap_yaw = 0.0, 0.0
+        self.R.hooks.append(lambda r: self.thread_tick())
 
     # --- shared-hub plumbing --------------------------------------------------
     def shape(self, p, target, dur=1.2):
@@ -55,16 +65,163 @@ class Hub:
             yield
 
     def lead(self, p):
-        """Hand the gantry to arm p: the old leader coils up, p uncoils, then p's IK takes over."""
-        if self.leader == p and self.bot[p].lead and all(self.pose[q] == 'stow' for q in ARMS if q != p): return
+        """Hand the gantry to arm p: the old leader coils up, p uncoils, then p's IK takes over. Arms that are
+        holding something ('hold': local IK on a world point, 'tuck': carried up out of the way) keep holding."""
+        busy = {q for q in ARMS if q != p and self.pose[q] in ('hold', 'tuck')}
+        if self.leader == p and self.bot[p].lead and all(self.pose[q] == 'stow' for q in ARMS if q != p and q not in busy): return
         old = self.leader
-        if self.bot[old].lead:
-            yield from self.arm[old].transit()  # lift clear before the old leader coils up
-            self.bot[old].lead = False
-        yield from self.par(*(self.shape(q, STOW) for q in ARMS if q != p and self.pose[q] != 'stow'),
-                            self.shape(p, (0, 0, 0, 0, 0, 0)) if self.pose[p] != 'straight' else None)
-        for q in ARMS: self.pose[q] = 'straight' if q == p else 'stow'
+        if self.bot[old].lead and old != p:
+            if old not in busy: yield from self.arm[old].transit()  # lift clear before the old leader coils up
+            self.bot[old].lead = False  # a holding arm freezes its sections; the hub is pinned so it isn't dragged
+        yield from self.par(*(self.shape(q, STOW) for q in ARMS if q != p and q not in busy and self.pose[q] != 'stow'),
+                            self.shape(p, (0, 0, 0, 0, 0, 0)) if self.pose[p] not in ('straight', 'hold', 'tuck') else None)
+        for q in ARMS:
+            if q not in busy: self.pose[q] = 'straight' if q == p else 'stow'
         self.bot[p].take_lead(); self.leader = p
+
+    def tuck(self, p):
+        """p keeps its grip and curls up so the object rides with the hub, clear of the counter."""
+        self.bot[p].lead = self.bot[p].local = False
+        yield from self.shape(p, TUCK, 1.6); self.pose[p] = 'tuck'
+
+    def stow(self, p, dur=1.2):
+        self.bot[p].lead = self.bot[p].local = False
+        yield from self.shape(p, STOW, dur); self.pose[p] = 'stow'
+
+    def touching(self, body):
+        """Arms (prefixes) whose links touch body."""
+        m, d = self.m, self.d; b = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, body); hit = set()
+        for c in d.contact[:d.ncon]:
+            for g1, g2 in ((c.geom1, c.geom2), (c.geom2, c.geom1)):
+                if m.geom_bodyid[g1] == b:
+                    n = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, m.geom_bodyid[g2]) or ''
+                    if n[:2] in ARMS: hit.add(n[:2])
+        return hit
+
+    def hug(self, p, body, z, tmax=4.0):
+        """While another arm leads, p wraps its distal end round body at height z: its sections (local IK, the
+        gantry stays with the leader) press the wrist in toward the body's axis until the links touch, then the
+        tip coils round and the suckers latch. Contact and friction do the holding; there is no weld."""
+        k, b = self.arm[p], self.bot[p]; r = k.r
+        b.go_local(); b.mode = 'none'; b.suck = 0
+        yield from r.hand(0.4, 0.4, 0.6)
+        c = self.c.bpos(body); c[2] = z
+        u = b.wrist()[0] - c; u[2] = 0; u /= np.linalg.norm(u)
+        for k_ in range(int(tmax / 0.5)):
+            if p in self.touching(body): break
+            yield from r.move(c + u * max(0.0, 0.16 - 0.03 * k_), None, 0.5)
+        if p not in self.touching(body):
+            k.say(f'Could not reach the {body}.'); raise GraspFailed(body)
+        b.suck = 1.0
+        yield from r.hand(-HOOK, -HOOK, 1.2) if (np.cross(u, b.wrist()[1][:, 0]) @ Z) > 0 else r.hand(HOOK, HOOK, 1.2)
+        self.pose[p] = 'hug'
+
+    def unhug(self, p):
+        k, b = self.arm[p], self.bot[p]
+        b.suck = 0
+        yield from k.r.hand(0, 0, 0.8)
+        yield from self.stow(p)
+
+    # --- jar: a screw cap on a thread with friction --------------------------
+    def thread_tick(self):
+        m, d, e = self.m, self.d, self.eq_thread
+        if not d.eq_active[e]: return
+        Rj = d.xmat[self.jb].reshape(3, 3); Rr = Rj.T @ d.xmat[self.cb].reshape(3, 3)
+        yaw = np.arctan2(Rr[1, 0], Rr[0, 0]); self.cap_turn += (yaw - self.cap_yaw + np.pi) % (2 * np.pi) - np.pi; self.cap_yaw = yaw
+        m.eq_data[e, 2] = model.JAR_H / 2 + model.CAP_H + THREAD_PITCH * max(self.cap_turn, 0) / (2 * np.pi)
+        w = np.zeros(6); wj = np.zeros(6)
+        mujoco.mj_objectVelocity(m, d, mujoco.mjtObj.mjOBJ_BODY, self.cb, w, 0)
+        mujoco.mj_objectVelocity(m, d, mujoco.mjtObj.mjOBJ_BODY, self.jb, wj, 0)
+        z = Rj[:, 2]; tau = -np.clip(20 * (w[:3] - wj[:3]) @ z, -THREAD_TORQUE, THREAD_TORQUE) * z
+        d.xfrc_applied[self.cb, 3:6] = tau; d.xfrc_applied[self.jb, 3:6] = -tau
+        if self.cap_turn >= CAP_TURNS * 2 * np.pi:
+            d.eq_active[e] = 0; d.xfrc_applied[self.cb] = 0; d.xfrc_applied[self.jb] = 0
+            self._say('Jar cap is off the thread.')
+
+    def turn_grip(self, p, on):
+        """Point grip of p's hand on the cap rim (lets the hand drag the rim round without fixing its own twist)."""
+        m, d = self.m, self.d; e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f'turn_{p}cap')
+        if on:
+            b1 = m.eq_obj1id[e]; p1, R1 = d.xpos[b1], d.xmat[b1].reshape(3, 3)
+            pc, Rc = d.xpos[self.cb], d.xmat[self.cb].reshape(3, 3)
+            u = self.bot[p].wrist()[0] - pc; u[2] = 0; rim = pc + (model.JAR_R + 0.004) * u / np.linalg.norm(u)
+            m.eq_data[e, 0:3] = R1.T @ (rim - p1); m.eq_data[e, 3:6] = Rc.T @ (rim - pc)
+        d.eq_active[e] = int(on)
+
+    def open_jar(self, holder='a_', turner='b_'):
+        """A wraps the jar and holds it still; B drags the cap rim round in quarter-turn strokes until it is free,
+        then lifts it off and sets it down. Without the hold the thread friction just spins the jar."""
+        kh, kt = self.arm[holder], self.arm[turner]
+        rc = model.JAR_R + 0.03
+        ring = lambda a, dz=0.02: self.c.bpos('jar_cap') + [rc * np.cos(a), rc * np.sin(a), dz]
+        self._say(f'{ARMS[holder]} holds the jar, {ARMS[turner]} unscrews the cap.')
+        yield from self.lead(turner)
+        a0 = np.arctan2(*(self.c.bpos('jar')[[1, 0]] - self.c.pot[[1, 0]]))  # B works on the side away from the stove
+        yield from kt.transit()
+        yield from kt.r.hand(0.8, 0.8, 0.6)
+        yield from kt.r.move(ring(a0, 0.12), None, 3.0, 'none')
+        yield from kt.r.move(ring(a0, 0.05), None, 1.2)
+        yield from self.hug(holder, 'jar', self.c.bpos('jar')[2] - 0.02)
+        a = a0
+        for _ in range(8):
+            if not self.d.eq_active[self.eq_thread]: break
+            yield from kt.r.move(ring(a, 0.05), None, 0.8); yield from kt.r.move(ring(a), None, 0.6)
+            self.turn_grip(turner, True)
+            yield from kt.r.path(lambda s_, a=a: (ring(a + s_ * np.pi / 2), None), 1.6)
+            self.turn_grip(turner, False)
+            yield from kt.r.move(ring(a + np.pi / 2, 0.05), None, 0.5)
+        if self.d.eq_active[self.eq_thread]:
+            self._say('The cap will not turn.'); yield from self.unhug(holder); raise GraspFailed('jar_cap')
+        yield from kt.r.move(ring(a + np.pi / 2), None, 0.6)
+        kt.weld('jar_cap', True); kt.held = 'jar_cap'; kt.update_hold()
+        yield from kt.r.move(kt.r.bot.tp + [0, 0, 0.08], None, 1.0)
+        yield from self.unhug(holder)
+        put = self.c.bpos('jar') + 0.22 * np.array([np.cos(a0), np.sin(a0), 0]); put[2] = self.c.cz + model.CAP_H + 0.002
+        yield from kt.carry(put, dur=2.5, lift=0.06)
+        yield from kt.release()
+        kt.say('Cap off.')
+
+    def stir_held(self, holder='c_'):
+        """B stirs while C wraps the pot so the spoon can't drag it round the burner."""
+        kb = self.arm['b_']
+        if self.c.lid_on(): yield from self.lid_aside()
+        yield from self.lead('b_')
+        def during():
+            self.arm[holder].say('Holding the pot steady.')
+            yield from self.hug(holder, 'pot', self.c.bpos('pot')[2] + 0.07)
+        yield from kb.stir(during=during, after=lambda: self.unhug(holder))
+
+    def salt_lid(self):
+        """A holds the lid up out of the way while C salts, then puts it back: no trips to a lid rest."""
+        put_back = self.c.lid_on()
+        if put_back: yield from self.lid_aside()
+        yield from self.lead('c_')
+        yield from self.arm['c_'].salt()
+        if put_back: yield from self.lid_back()
+
+    def lid_aside(self):
+        """A lifts the lid off and keeps it up out of the way (no trip to a lid rest)."""
+        ka = self.arm['a_']
+        yield from self.lead('a_')
+        ka.say('Lifting the lid and holding it.')
+        yield from ka.grasp('lid')
+        yield from ka.r.move(ka.r.bot.tp + [0, 0, 0.15], None, 1.2)
+        yield from self.tuck('a_')
+
+    def lid_back(self):
+        """A, still holding the lid, puts it back on the pot."""
+        ka = self.arm['a_']
+        yield from self.lead('a_')
+        ka.say('Putting the lid back on.')
+        yield from ka.carry(ka.lid_home + [0, 0, 0.03], lift=0.10)
+        yield from ka.r.settle(0.003, 1.5)
+        yield from ka.r.move(ka.obj_to_wrist(ka.lid_home + [0, 0, 0.006]), None, 1.2)
+        yield from ka.r.settle(0.004, 0.8)
+        yield from ka.release()
+
+    def nearest(self, p, names):
+        base = self.c.bpos(f'{p}tentacle')
+        return min(names, key=lambda n: np.linalg.norm(self.c.spos(GRASP[n][0])[:2] - base[:2]))
 
     def par(self, *gens):
         gens = [g for g in gens if g is not None]
@@ -98,55 +255,54 @@ class Hub:
             for a, v in zip(self.base, q0 + s * (q1 - q0)): self.d.ctrl[a] = v
             yield
 
-    def jar_contacts(self):
-        m, d = self.m, self.d; jar = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, 'jar'); hit = set()
-        for c in d.contact[:d.ncon]:
-            for g1, g2 in ((c.geom1, c.geom2), (c.geom2, c.geom1)):
-                if m.geom_bodyid[g1] == jar:
-                    n = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, m.geom_bodyid[g2]) or ''
-                    if n[:2] in ARMS: hit.add(n[:2])
-        return hit
-
-    def jar(self, to=(-0.62, 0.12)):
-        """All three arms close around the flour jar like a soft multi-finger hand; the hub carries it."""
+    def wrap_carry(self, name, to, grip_dz, rest_z, label):
+        """All three arms close around name like a soft multi-finger hand; the hub carries it to to and sets it
+        down with its origin at rest_z. grip_dz: hub joint height above the body origin for the wrap."""
         c = self.c; m, d = self.m, self.d
-        jb = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, 'jar')
+        jb = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, name)
         hub = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, 'hub')
-        self.phase = 'jar'; self.say_all('Picking up the flour jar together.')
+        self.phase = name; self.say_all(f'Picking up the {label} together.')
         jp = d.xpos[jb].copy()
-        lift_drop = HUB_Z0 - (jp[2] + 0.95)
-        grip_drop = HUB_Z0 - (jp[2] + JAR_GRIP_DZ)
+        grip_drop = HUB_Z0 - (jp[2] + grip_dz)
         yield from self.base_move(d.qpos[self.qadr('gx')], d.qpos[self.qadr('gy')], 0.05, twist=0.0, dur=2.0)
         yield from self.par(*(self.shape(p, OPEN) for p in ARMS))
         yield from self.base_move(jp[0], jp[1], 0.05, dur=3.0)
         yield from self.base_move(jp[0], jp[1], grip_drop, dur=2.5)
         yield from self.par(*(self.shape(p, WRAP, 1.8) for p in ARMS))
         for _ in range(int(0.4 / CTRL_DT)): yield
-        touching = self.jar_contacts()
+        touching = self.touching(name)
         if len(touching) < 2:
-            self.say_all(f'Only {len(touching)} arm(s) on the jar; letting go.')
-            yield from self.par(*(self.shape(p, OPEN) for p in ARMS)); raise GraspFailed('jar')
-        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, 'grip_hub_jar')
+            self.say_all(f'Only {len(touching)} arm(s) on the {label}; letting go.')
+            yield from self.par(*(self.shape(p, OPEN) for p in ARMS)); raise GraspFailed(name)
+        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f'grip_hub_{name}')
         R1 = d.xmat[hub].reshape(3, 3)
         m.eq_data[e, 0:3] = 0; m.eq_data[e, 3:6] = R1.T @ (d.xpos[jb] - d.xpos[hub])
         q = np.zeros(4); mujoco.mju_mat2Quat(q, (R1.T @ d.xmat[jb].reshape(3, 3)).flatten()); m.eq_data[e, 6:10] = q; m.eq_data[e, 10] = 1
         d.eq_active[e] = 1
-        self.say_all(f'Jar wrapped by {len(touching)} arms.')
+        self.say_all(f'{label.capitalize()} wrapped by {len(touching)} arms.')
         yield from self.base_move(jp[0], jp[1], grip_drop - 0.2, dur=2.0)
         yield from self.base_move(to[0], to[1], grip_drop - 0.2, dur=3.5)
-        rest_z = c.cz + model.JAR_H / 2 + 0.004  # lower until the jar sits on the counter
         put = d.qpos[self.qadr('drop')] + d.xpos[jb][2] - rest_z
         yield from self.base_move(to[0], to[1], min(put, 0.85), dur=2.5)
         for _ in range(int(0.3 / CTRL_DT)): yield
         d.eq_active[e] = 0
         yield from self.par(*(self.shape(p, SPREAD, 2.5) for p in ARMS))  # uncurl outward from under the jar
         for _ in range(int(2.0 / CTRL_DT)):
-            if not self.jar_contacts(): break
+            if not self.touching(name): break
             yield
         yield from self.base_move(to[0], to[1], 0.05, dur=2.0)
-        self.say_all('Jar moved.')
+        self.say_all(f'{label.capitalize()} moved.')
         for p in ARMS: self.pose[p] = 'open'
         yield from self.lead('a_'); self.phase = 'done'
+
+    def jar(self, to=(-0.62, 0.12)):
+        yield from self.wrap_carry('jar', to, JAR_GRIP_DZ, self.c.cz + model.JAR_H / 2 + 0.004, 'flour jar')
+
+    def carry_pot(self, to=None):
+        """All three arms wrap the full pot (about 2.4 kg, more than one arm's tendons can lift) and the hub carries
+        it off the burner to the trivet."""
+        to = model.WORLD['hub_trivet'] if to is None else to
+        yield from self.wrap_carry('pot', to, JAR_GRIP_DZ + 0.06, self.c.cz + 0.012 + 0.002, 'pot')
 
     def qadr(self, j): return self.m.jnt_qposadr[mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, j)]
 

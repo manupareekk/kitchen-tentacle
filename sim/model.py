@@ -23,11 +23,24 @@ CROCK_R, CROCK_H = 0.05, 0.12
 SPOON_L = 0.30
 SALT_R, SALT_H = 0.024, 0.095
 JAR_R, JAR_H = 0.075, 0.20
+CAP_H = 0.012   # screw-cap half height
 JAR_XML = '''<body name="jar" pos="{pos}">
       <freejoint name="jar"/>
       <geom name="jar" type="cylinder" size="{r} {h}" mass="0.9" rgba="0.80 0.86 0.90 0.9" condim="6" friction="1.0 0.02 0.01"/>
-      <geom name="jar_lid" type="cylinder" pos="{cap}" size="{r} 0.01" mass="0.05" rgba="0.55 0.40 0.25 1"/>
+      <site name="jar_grip" pos="0 0 -0.03" size="0.006"/>
+    </body>
+    <body name="jar_cap" pos="{cap}">
+      <freejoint name="jar_cap"/>
+      <geom name="jar_cap" type="cylinder" size="{rc} {ch}" mass="0.05" rgba="0.55 0.40 0.25 1" condim="6" friction="1.0 0.02 0.01"/>
+      {ribs}
+      <site name="cap_rim" pos="{rim}" size="0.005"/>
     </body>'''
+
+
+def cap_ribs(n=18):
+    r = JAR_R + 0.004
+    return '\n      '.join(f'<geom type="box" pos="{f(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), 0)}" euler="0 0 {2 * math.pi * k / n:.4f}" '
+                           f'size="0.0015 0.003 {CAP_H * 0.9:.4f}" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>' for k in range(n))
 
 
 def f(*v):
@@ -161,9 +174,12 @@ def hub_arm():
         t, a = tentacle_act(p); tendons += t; acts += a
         mounts.append(f'<body name="{p}tentacle" pos="{f(HUB_R * math.cos(az), HUB_R * math.sin(az), -0.062)}" quat="{quat_zx(az - math.pi / 2, HUB_SPLAY)}">'
                       f'<geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/>\n{tentacle(p, rgba)}\n</body>')
-        eq += [f'<weld name="grip_{p}{o}" body1="{p}link15" body2="{o}" active="false" solref="0.01 1"/>' for o in ('lid', 'salt', 'spoon')]
+        eq += [f'<weld name="grip_{p}{o}" body1="{p}link15" body2="{o}" active="false" solref="0.01 1"/>' for o in ('lid', 'salt', 'spoon', 'pot', 'jar', 'jar_cap')]
+        eq.append(f'<connect name="turn_{p}cap" body1="{p}link15" body2="jar_cap" anchor="0 0 0" active="false" solref="0.01 1"/>')
         mounts.append(f'<geom class="hw" type="box" pos="{f(0.045 * math.cos(az + 1.0472), 0.045 * math.sin(az + 1.0472), 0.012)}" euler="0 0 {az:.4f}" size="0.021 0.021 0.019" material="servo"/>')
     eq.append('<weld name="grip_hub_jar" body1="hub" body2="jar" active="false" solref="0.01 1"/>')
+    eq.append('<weld name="grip_hub_pot" body1="hub" body2="pot" active="false" solref="0.01 1"/>')
+    eq.append(f'<connect name="thread" body1="jar" body2="jar_cap" anchor="0 0 {JAR_H / 2 + CAP_H:.4f}" solref="0.005 1"/>')
     gantry = ['<position name="a_gx" joint="gx" kp="9000" kv="900" ctrlrange="-1.3 1.3"/>',
               '<position name="a_gy" joint="gy" kp="7000" kv="700" ctrlrange="-0.7 0.7"/>',
               '<position name="a_drop" joint="drop" kp="2500" kv="250" ctrlrange="0 0.85"/>',
@@ -370,12 +386,16 @@ def build(room=False, hub=False):
     </body>
     <!-- pot (static) -->
     <body name="pot" pos="{f(sx, sy, top)}">
+      {'<freejoint name="pot"/>' if hub else ''}
       <geom name="pot_base" type="cylinder" pos="0 0 0.004" size="{f(POT_R + POT_T, 0.004)}" material="steel"/>
       {ring('pot_w', POT_R, POT_H, 0, POT_T, 24, '0.72 0.74 0.77 1', 'material="steel"')}
       <geom name="pot_hl" type="capsule" fromto="{f(-POT_R - 0.01, 0, POT_H - 0.03, -POT_R - 0.045, 0, POT_H - 0.025)}" size="0.008" material="steel"/>
       <geom name="pot_hr" type="capsule" fromto="{f(POT_R + 0.01, 0, POT_H - 0.03, POT_R + 0.045, 0, POT_H - 0.025)}" size="0.008" material="steel"/>
       <geom name="soup" type="cylinder" pos="{f(0, 0, 0.06)}" size="{f(POT_R - 0.002, 0.0015)}" rgba="0.78 0.42 0.16 0.95" contype="0" conaffinity="0"/>
       <site name="pot_center" pos="{f(0, 0, POT_H)}" size="0.01"/>
+      <site name="pot_hl" pos="{f(-POT_R - 0.03, 0, POT_H - 0.027)}" size="0.006"/>
+      <site name="pot_hr" pos="{f(POT_R + 0.03, 0, POT_H - 0.027)}" size="0.006"/>
+      {f'<geom name="soup_mass" type="cylinder" pos="0 0 0.035" size="{f(POT_R - 0.004, 0.03)}" mass="1.6" contype="0" conaffinity="0" group="3"/>' if hub else ''}
     </body>
     <body name="lid" pos="{f(sx, sy, lid_z)}" euler="0 0 1.5708">
       <freejoint name="lid"/>
@@ -405,7 +425,9 @@ def build(room=False, hub=False):
       <site name="salt_grip" pos="0 0 0.005" size="0.006"/>
       <site name="salt_cap" pos="{f(0, 0, SALT_H / 2 + 0.016)}" size="0.005"/>
     </body>
-    {JAR_XML.format(pos=f(*WORLD['jar']['pos'], cz + JAR_H / 2 + 0.001), r=JAR_R, h=JAR_H / 2, cap=f(0, 0, JAR_H / 2 + 0.01)) if hub else ''}
+    {JAR_XML.format(pos=f(*W['jar']['pos'], cz + JAR_H / 2 + 0.001), r=JAR_R, h=JAR_H / 2, cap=f(*W['jar']['pos'], cz + JAR_H + 0.001 + CAP_H),
+                    rc=JAR_R + 0.004, ch=CAP_H, rim=f(JAR_R + 0.004, 0, 0), ribs=cap_ribs()) if hub else ''}
+    {f'<geom name="trivet" type="cylinder" pos="{f(*W["hub_trivet"], cz + 0.006)}" size="0.11 0.006" rgba="0.62 0.45 0.30 1"/>' if hub else ''}
     {'' if room else OLD_GANTRY}
     {J("body")}
   </worldbody>

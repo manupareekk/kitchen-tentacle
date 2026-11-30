@@ -114,6 +114,7 @@
     </body>
     <!-- pot (static) -->
     <body name="pot" pos="0.2000 0.2200 0.9540">
+      <freejoint name="pot"/>
       <geom name="pot_base" type="cylinder" pos="0 0 0.004" size="0.0960 0.0040" material="steel"/>
       <geom name="pot_w0" type="box" pos="0.0930 0.0000 0.0600" euler="0 0 0.0000" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
 <geom name="pot_w1" type="box" pos="0.0898 0.0241 0.0600" euler="0 0 0.2618" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
@@ -143,6 +144,9 @@
       <geom name="pot_hr" type="capsule" fromto="0.1000 0.0000 0.0900 0.1350 0.0000 0.0950" size="0.008" material="steel"/>
       <geom name="soup" type="cylinder" pos="0.0000 0.0000 0.0600" size="0.0880 0.0015" rgba="0.78 0.42 0.16 0.95" contype="0" conaffinity="0"/>
       <site name="pot_center" pos="0.0000 0.0000 0.1200" size="0.01"/>
+      <site name="pot_hl" pos="-0.1200 0.0000 0.0930" size="0.006"/>
+      <site name="pot_hr" pos="0.1200 0.0000 0.0930" size="0.006"/>
+      <geom name="soup_mass" type="cylinder" pos="0 0 0.035" size="0.0860 0.0300" mass="1.6" contype="0" conaffinity="0" group="3"/>
     </body>
     <body name="lid" pos="0.2000 0.2200 1.0770" euler="0 0 1.5708">
       <freejoint name="lid"/>
@@ -190,8 +194,32 @@
     <body name="jar" pos="-0.6000 0.5000 1.0110">
       <freejoint name="jar"/>
       <geom name="jar" type="cylinder" size="0.075 0.1" mass="0.9" rgba="0.80 0.86 0.90 0.9" condim="6" friction="1.0 0.02 0.01"/>
-      <geom name="jar_lid" type="cylinder" pos="0.0000 0.0000 0.1100" size="0.075 0.01" mass="0.05" rgba="0.55 0.40 0.25 1"/>
+      <site name="jar_grip" pos="0 0 -0.03" size="0.006"/>
     </body>
+    <body name="jar_cap" pos="-0.6000 0.5000 1.1230">
+      <freejoint name="jar_cap"/>
+      <geom name="jar_cap" type="cylinder" size="0.079 0.012" mass="0.05" rgba="0.55 0.40 0.25 1" condim="6" friction="1.0 0.02 0.01"/>
+      <geom type="box" pos="0.0790 0.0000 0.0000" euler="0 0 0.0000" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0742 0.0270 0.0000" euler="0 0 0.3491" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0605 0.0508 0.0000" euler="0 0 0.6981" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0395 0.0684 0.0000" euler="0 0 1.0472" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0137 0.0778 0.0000" euler="0 0 1.3963" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0137 0.0778 0.0000" euler="0 0 1.7453" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0395 0.0684 0.0000" euler="0 0 2.0944" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0605 0.0508 0.0000" euler="0 0 2.4435" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0742 0.0270 0.0000" euler="0 0 2.7925" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0790 0.0000 0.0000" euler="0 0 3.1416" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0742 -0.0270 0.0000" euler="0 0 3.4907" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0605 -0.0508 0.0000" euler="0 0 3.8397" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0395 -0.0684 0.0000" euler="0 0 4.1888" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0137 -0.0778 0.0000" euler="0 0 4.5379" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0137 -0.0778 0.0000" euler="0 0 4.8869" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0395 -0.0684 0.0000" euler="0 0 5.2360" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0605 -0.0508 0.0000" euler="0 0 5.5851" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0742 -0.0270 0.0000" euler="0 0 5.9341" size="0.0015 0.003 0.0108" rgba="0.45 0.32 0.2 1" contype="0" conaffinity="0"/>
+      <site name="cap_rim" pos="0.0790 0.0000 0.0000" size="0.005"/>
+    </body>
+    <geom name="trivet" type="cylinder" pos="-0.3000 0.4200 0.9160" size="0.11 0.006" rgba="0.62 0.45 0.30 1"/>
     
     <body name="bridge" pos="0.0000 0.0000 2.2200">
       <joint name="gx" type="slide" axis="1 0 0" range="-1.3 1.3" damping="40" armature="2"/>
@@ -428,13 +456,27 @@
     <weld name="grip_a_lid" body1="a_link15" body2="lid" active="false" solref="0.01 1"/>
     <weld name="grip_a_salt" body1="a_link15" body2="salt" active="false" solref="0.01 1"/>
     <weld name="grip_a_spoon" body1="a_link15" body2="spoon" active="false" solref="0.01 1"/>
+    <weld name="grip_a_pot" body1="a_link15" body2="pot" active="false" solref="0.01 1"/>
+    <weld name="grip_a_jar" body1="a_link15" body2="jar" active="false" solref="0.01 1"/>
+    <weld name="grip_a_jar_cap" body1="a_link15" body2="jar_cap" active="false" solref="0.01 1"/>
+    <connect name="turn_a_cap" body1="a_link15" body2="jar_cap" anchor="0 0 0" active="false" solref="0.01 1"/>
     <weld name="grip_b_lid" body1="b_link15" body2="lid" active="false" solref="0.01 1"/>
     <weld name="grip_b_salt" body1="b_link15" body2="salt" active="false" solref="0.01 1"/>
     <weld name="grip_b_spoon" body1="b_link15" body2="spoon" active="false" solref="0.01 1"/>
+    <weld name="grip_b_pot" body1="b_link15" body2="pot" active="false" solref="0.01 1"/>
+    <weld name="grip_b_jar" body1="b_link15" body2="jar" active="false" solref="0.01 1"/>
+    <weld name="grip_b_jar_cap" body1="b_link15" body2="jar_cap" active="false" solref="0.01 1"/>
+    <connect name="turn_b_cap" body1="b_link15" body2="jar_cap" anchor="0 0 0" active="false" solref="0.01 1"/>
     <weld name="grip_c_lid" body1="c_link15" body2="lid" active="false" solref="0.01 1"/>
     <weld name="grip_c_salt" body1="c_link15" body2="salt" active="false" solref="0.01 1"/>
     <weld name="grip_c_spoon" body1="c_link15" body2="spoon" active="false" solref="0.01 1"/>
+    <weld name="grip_c_pot" body1="c_link15" body2="pot" active="false" solref="0.01 1"/>
+    <weld name="grip_c_jar" body1="c_link15" body2="jar" active="false" solref="0.01 1"/>
+    <weld name="grip_c_jar_cap" body1="c_link15" body2="jar_cap" active="false" solref="0.01 1"/>
+    <connect name="turn_c_cap" body1="c_link15" body2="jar_cap" anchor="0 0 0" active="false" solref="0.01 1"/>
     <weld name="grip_hub_jar" body1="hub" body2="jar" active="false" solref="0.01 1"/>
+    <weld name="grip_hub_pot" body1="hub" body2="pot" active="false" solref="0.01 1"/>
+    <connect name="thread" body1="jar" body2="jar_cap" anchor="0 0 0.1120" solref="0.005 1"/>
   </equality>
   <sensor>
     <framepos name="tip_pos" objtype="site" objname="a_tip"/>

@@ -13,6 +13,7 @@ from model import SECTIONS, SUCKER_LINKS
 V = ['gx', 'gy', 'drop', 'twist', 's0x', 's0y', 's1x', 's1y']
 WEIGHT = np.array([1.0, 1.0, 1.0, 0.6, 0.35, 0.35, 0.5, 0.5])
 INTEG_LIM = np.array([0.1, 0.1, 0.2, 0.1, 0.6, 0.6, 0.6, 0.6])  # sag lives in the soft sections; a wound-up gantry whips the arm
+EASE_STEP = np.array([0.008, 0.008, 0.008, 0.02, 0.03, 0.03, 0.03, 0.03])  # per tick while easing into the lead
 LOCAL_MASK = np.array([0, 0, 0, 0, 1, 1, 1, 1.0])
 POSTURE = np.array([0, 0, 0, 0, 0.06, 0.06, 0.03, 0.03])
 CTRL_DT = 0.02
@@ -82,7 +83,7 @@ class Tentacle:
             self.hand_qy[k] = [m.jnt_qposadr[jid(f'jy{i}')] for i in range(a, b)]
         self.vref = self.vals()
         self.correct = True; self.lead = True; self.local = False  # local: follower IK on its own sections, base frozen
-        self.w = WEIGHT.copy()
+        self.w = WEIGHT.copy(); self.ease = 0; self.bias = np.zeros(3)  # bias: measured sag, added to the IK target
         for i, a in enumerate(self.act): d.ctrl[a] = self.vals()[i]
 
     # --- state -------------------------------------------------------------
@@ -108,7 +109,7 @@ class Tentacle:
         mujoco.mj_kinematics(self.m, self.dref); mujoco.mj_comPos(self.m, self.dref)
 
     def ik(self, data, p, R, iters=3):
-        m = self.m
+        m = self.m; v0 = self.vref.copy()
         for _ in range(iters):
             self.set_ref(self.vref)
             sp = data.site_xpos[self.site]; sR = data.site_xmat[self.site].reshape(3, 3)
@@ -128,17 +129,22 @@ class Tentacle:
             e = np.concatenate([ep, np.clip(er, -0.3, 0.3) * ow]); J[3:] *= ow
             W = self.weights()
             Jw = J * W
-            A = np.vstack([Jw, np.diag(POSTURE)])
-            b = np.concatenate([e, -POSTURE * self.vref])
+            P = POSTURE if self.lead else 0.2 * POSTURE  # without the gantry the sections must bend harder to reach
+            A = np.vstack([Jw, np.diag(P)])
+            b = np.concatenate([e, -P * self.vref])
             dx = np.linalg.solve(A.T @ A + 0.01 ** 2 * np.eye(len(V)), A.T @ b)
             self.vref = np.clip(self.vref + dx * W, self.lo, self.hi)
+        if self.ease > 0:  # just took the gantry from a bent, locally-solved shape: blend in, don't snap
+            self.ease -= 1; self.vref = v0 + np.clip(self.vref - v0, -EASE_STEP, EASE_STEP)
 
     def weights(self):
         return self.w if self.lead else self.w * LOCAL_MASK
 
     def take_lead(self):
         """This arm's IK now drives the shared gantry; start from where everything is."""
-        self.lead = True; self.local = False; self.vref = self.vals(); self.integ[:] = 0; self.tp, self.tR = self.wrist()
+        self.lead = True; self.vref = self.vals(); self.integ[:] = 0; self.tp, self.tR = self.wrist(); self.bias[:] = 0; self.correct = True
+        if self.local: self.ease = int(1.5 / CTRL_DT)
+        self.local = False
 
     def go_local(self):
         """Follower that tracks its own wrist target with its sections while another arm (or nobody) drives the gantry."""
@@ -151,7 +157,7 @@ class Tentacle:
         if not self.lead: self.vref[:4] = self.vals()[:4]  # the gantry belongs to the leader
         if self.tp is None:
             self.tp, self.tR = self.wrist()
-        self.ik(self.dref, self.tp, self.tR)
+        self.ik(self.dref, self.tp + self.bias, self.tR)
         # slow integral correction for gravity sag / contact, from the real wrist error
         p, R = self.wrist()
         self.set_ref(self.vref)

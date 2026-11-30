@@ -2,7 +2,7 @@
 import numpy as np
 import mujoco
 
-from model import WORLD, POT_H, SALT_H, CROCK_H
+from model import WORLD, POT_H, SALT_H, CROCK_H, JAR_R
 from control import Runner, frame, CTRL_DT
 
 Z = np.array([0, 0, 1.0])
@@ -10,6 +10,9 @@ GRASP = {  # site, axis column of the body frame, radius, preferred approach hea
     'lid': ('lid_bar', 'lid', 0, 0.0075, (-1, 0, 0), 0.006),
     'salt': ('salt_grip', 'salt', 2, 0.024, (0, -1, 0), 0.004),
     'spoon': ('spoon_grip', 'spoon', 2, 0.0115, (-1, 0, 0), 0.004),
+    'pot_l': ('pot_hl', 'pot', 0, 0.008, (0, -1, 0), 0.006),  # hub scene: the pot is free and has two bar handles
+    'pot_r': ('pot_hr', 'pot', 0, 0.008, (0, -1, 0), 0.006),
+    'jar': ('jar_grip', 'jar', 2, JAR_R, (1, 0, 0), 0.004),
 }
 SAFE_Z = 1.42
 HOOK = 4.2
@@ -151,7 +154,7 @@ class Kitchen:
     def weld(self, name, on, obj_pose=None):
         """Grip lock: once the hand has wrapped and the suckers fire, hold the object rigidly to the hand."""
         m, d = self.m, self.d
-        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f'grip_{self.p}{name}')
+        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f'grip_{self.p}{GRASP[name][1] if name in GRASP else name}')
         if on:
             b1, b2 = m.eq_obj1id[e], m.eq_obj2id[e]
             R1 = d.xmat[b1].reshape(3, 3)
@@ -236,12 +239,15 @@ class Kitchen:
         yield from r.move(btn + [0, 0, L + 0.15], R, 1.2)
         if self.stove_on != on: self.say('Missed the button.')
 
-    def stir(self):
+    def stir(self, fetch=True, put_back=True, during=None, after=None):
+        """during/after: optional generator factories run with the spoon in the pot, before and after the circles
+        (on the hub another arm wraps the pot there, and lets go again)."""
         r = self.r
         if self.lid_on(): yield from self.lid_off()
         self.say('Stirring the pot.')
-        yield from self.grasp('spoon')
-        yield from r.move(r.bot.tp + [0, 0, 0.22], None, 1.6)
+        if fetch:
+            yield from self.grasp('spoon')
+            yield from r.move(r.bot.tp + [0, 0, 0.22], None, 1.6)
         sp = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, 'spoon_bowl')
         bid = self.body('spoon')
         bowl_off = self.d.xmat[bid].reshape(3, 3).T @ (self.d.site_xpos[sp] - self.d.xpos[bid])
@@ -250,14 +256,20 @@ class Kitchen:
             return q - Rs @ bowl_off
         c = self.pot + [0, 0, 0.04]
         yield from self.carry(spoon_for_bowl(c), dur=3.0, lift=0.22)
+        if during: yield from during()
         R0 = r.bot.tR.copy(); rad = 0.045; loops = 3
         def circ(s):
             a = 2 * np.pi * loops * s; k = min(1, s * 6, (1 - s) * 6)
             q = c + k * rad * np.array([np.cos(a), np.sin(a), 0])
             return self.obj_to_wrist(spoon_for_bowl(q), R0), None
         yield from r.path(circ, 7.0)
+        if after: yield from after()
         yield from r.move(r.bot.tp + [0, 0, 0.24], None, 1.5)
-        yield from self.carry(spoon_for_bowl(self.crock + [0, 0, 0.05]), dur=3.0, lift=0.24)
+        self.spoon_for_bowl = spoon_for_bowl
+        if put_back: yield from self.spoon_back()
+
+    def spoon_back(self):
+        yield from self.carry(self.spoon_for_bowl(self.crock + [0, 0, 0.05]), dur=3.0, lift=0.24)
         yield from self.release()
 
     def salt(self, fetch=True):
