@@ -1,0 +1,6 @@
+node_modules/
+web/dist/
+__pycache__/
+assets/splat/*.splat
+*.mp4
+out/

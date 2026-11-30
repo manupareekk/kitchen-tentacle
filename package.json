@@ -1,0 +1,19 @@
+{
+  "name": "kitchen-tentacle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite web",
+    "build": "vite build web",
+    "serve": "python3 server/serve.py",
+    "splat": "bash tools/fetch_splat.sh"
+  },
+  "dependencies": {
+    "@sparkjsdev/spark": "^2.4.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.0.0",
+    "vite": "^6.4.6"
+  }
+}

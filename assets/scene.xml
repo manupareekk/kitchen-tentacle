@@ -1,0 +1,217 @@
+<mujoco model="kitchen tentacle">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="5"/>
+  <visual><global offwidth="1080" offheight="1920"/><quality shadowsize="4096"/></visual>
+  <default>
+    <geom contype="1" conaffinity="1" friction="1.0 0.02 0.002" solref="0.004 1"/>
+    <default class="tentacle"><geom type="capsule" contype="2" conaffinity="1" rgba="0.85 0.38 0.30 1" friction="1.0 0.02 0.002" condim="4"/></default>
+    <default class="sucker"><geom type="sphere" contype="0" conaffinity="0" rgba="0.98 0.85 0.75 1" group="1"/></default>
+    <default class="rail"><geom contype="0" conaffinity="0" rgba="0.62 0.64 0.68 1"/></default>
+    <default class="hidden"><geom group="3" rgba="0.5 0.5 0.5 0.3"/></default>
+  </default>
+  <asset>
+    <material name="steel" rgba="0.72 0.74 0.77 1" specular="0.8" shininess="0.8"/>
+    <material name="glass" rgba="0.12 0.12 0.13 1" specular="0.9" shininess="0.9"/>
+    <material name="wood" rgba="0.66 0.47 0.28 1"/>
+    <material name="crock" rgba="0.90 0.88 0.82 1"/>
+  </asset>
+  <worldbody>
+    <light name="key" pos="0.3 -0.6 2.6" dir="-0.1 0.3 -1" diffuse="0.8 0.8 0.8" castshadow="true"/>
+    <light name="fill" pos="-1 1 2.5" dir="0.4 -0.4 -1" diffuse="0.35 0.35 0.35" castshadow="false"/>
+    <geom name="floor" type="plane" size="3 3 0.05" class="hidden"/>
+    <geom name="counter" type="box" pos="-0.1000 -0.0500 0.4550" euler="0 0 0.785" size="0.6200 0.6200 0.4550" class="hidden"/>
+    <geom name="mitt" type="box" pos="0.2200 -0.1000 0.9180" size="0.10 0.08 0.008" class="hidden"/>
+    <!-- induction cooktop -->
+    <body name="stove" pos="0.2000 0.2200 0.9320" euler="0 0 -0.1">
+      <geom name="stove" type="box" size="0.2000 0.1450 0.0220" material="glass"/>
+      <geom name="stove_frame" type="box" size="0.2040 0.1490 0.0198" pos="0 0 -0.001" rgba="0.55 0.56 0.58 1" contype="0" conaffinity="0"/>
+      <geom name="burner" type="cylinder" pos="0.0000 0.0000 0.0225" size="0.105 0.0008" rgba="0.35 0.35 0.37 1" contype="0" conaffinity="0"/>
+      <geom name="button" type="cylinder" pos="0.1500 -0.1050 0.0230" size="0.018 0.0015" rgba="0.15 0.6 0.95 1" contype="0" conaffinity="0"/>
+      <site name="button" pos="0.1500 -0.1050 0.0250" size="0.02"/>
+    </body>
+    <!-- pot (static) -->
+    <body name="pot" pos="0.2000 0.2200 0.9540">
+      <geom name="pot_base" type="cylinder" pos="0 0 0.004" size="0.0960 0.0040" material="steel"/>
+      <geom name="pot_w0" type="box" pos="0.0930 0.0000 0.0600" euler="0 0 0.0000" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w1" type="box" pos="0.0898 0.0241 0.0600" euler="0 0 0.2618" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w2" type="box" pos="0.0805 0.0465 0.0600" euler="0 0 0.5236" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w3" type="box" pos="0.0658 0.0658 0.0600" euler="0 0 0.7854" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w4" type="box" pos="0.0465 0.0805 0.0600" euler="0 0 1.0472" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w5" type="box" pos="0.0241 0.0898 0.0600" euler="0 0 1.3090" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w6" type="box" pos="0.0000 0.0930 0.0600" euler="0 0 1.5708" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w7" type="box" pos="-0.0241 0.0898 0.0600" euler="0 0 1.8326" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w8" type="box" pos="-0.0465 0.0805 0.0600" euler="0 0 2.0944" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w9" type="box" pos="-0.0658 0.0658 0.0600" euler="0 0 2.3562" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w10" type="box" pos="-0.0805 0.0465 0.0600" euler="0 0 2.6180" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w11" type="box" pos="-0.0898 0.0241 0.0600" euler="0 0 2.8798" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w12" type="box" pos="-0.0930 0.0000 0.0600" euler="0 0 3.1416" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w13" type="box" pos="-0.0898 -0.0241 0.0600" euler="0 0 3.4034" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w14" type="box" pos="-0.0805 -0.0465 0.0600" euler="0 0 3.6652" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w15" type="box" pos="-0.0658 -0.0658 0.0600" euler="0 0 3.9270" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w16" type="box" pos="-0.0465 -0.0805 0.0600" euler="0 0 4.1888" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w17" type="box" pos="-0.0241 -0.0898 0.0600" euler="0 0 4.4506" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w18" type="box" pos="-0.0000 -0.0930 0.0600" euler="0 0 4.7124" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w19" type="box" pos="0.0241 -0.0898 0.0600" euler="0 0 4.9742" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w20" type="box" pos="0.0465 -0.0805 0.0600" euler="0 0 5.2360" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w21" type="box" pos="0.0658 -0.0658 0.0600" euler="0 0 5.4978" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w22" type="box" pos="0.0805 -0.0465 0.0600" euler="0 0 5.7596" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+<geom name="pot_w23" type="box" pos="0.0898 -0.0241 0.0600" euler="0 0 6.0214" size="0.0030 0.0127 0.0600" rgba="0.72 0.74 0.77 1" material="steel"/>
+      <geom name="pot_hl" type="capsule" fromto="-0.1000 0.0000 0.0900 -0.1350 0.0000 0.0950" size="0.008" material="steel"/>
+      <geom name="pot_hr" type="capsule" fromto="0.1000 0.0000 0.0900 0.1350 0.0000 0.0950" size="0.008" material="steel"/>
+      <geom name="soup" type="cylinder" pos="0.0000 0.0000 0.0600" size="0.0880 0.0015" rgba="0.78 0.42 0.16 0.95" contype="0" conaffinity="0"/>
+      <site name="pot_center" pos="0.0000 0.0000 0.1200" size="0.01"/>
+    </body>
+    <body name="lid" pos="0.2000 0.2200 1.0770" euler="0 0 1.5708">
+      <freejoint name="lid"/>
+      <geom name="lid_disk" type="cylinder" size="0.0960 0.0030" mass="0.18" material="steel"/>
+      <geom name="lid_lip" type="cylinder" pos="0 0 -0.008" size="0.0840 0.0050" mass="0.02" material="steel"/>
+      <geom name="lid_post1" type="box" pos="-0.0350 0.0000 0.0425" size="0.0040 0.0060 0.0425" mass="0.01" rgba="0.2 0.2 0.2 1"/>
+      <geom name="lid_post2" type="box" pos="0.0350 0.0000 0.0425" size="0.0040 0.0060 0.0425" mass="0.01" rgba="0.2 0.2 0.2 1"/>
+      <geom name="lid_bar" type="capsule" fromto="-0.0390 0.0000 0.0850 0.0390 0.0000 0.0850" size="0.0075" mass="0.02" rgba="0.2 0.2 0.2 1"/>
+      <site name="lid_bar" pos="0.0000 0.0000 0.0850" size="0.006"/>
+    </body>
+    <!-- utensil crock + wooden spoon -->
+    <body name="crock" pos="0.0200 0.5000 0.9100">
+      <geom name="crock_base" type="cylinder" pos="0 0 0.005" size="0.0560 0.0050" material="crock"/>
+      <geom name="crock_w0" type="box" pos="0.0530 0.0000 0.0600" euler="0 0 0.0000" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w1" type="box" pos="0.0490 0.0203 0.0600" euler="0 0 0.3927" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w2" type="box" pos="0.0375 0.0375 0.0600" euler="0 0 0.7854" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w3" type="box" pos="0.0203 0.0490 0.0600" euler="0 0 1.1781" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w4" type="box" pos="0.0000 0.0530 0.0600" euler="0 0 1.5708" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w5" type="box" pos="-0.0203 0.0490 0.0600" euler="0 0 1.9635" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w6" type="box" pos="-0.0375 0.0375 0.0600" euler="0 0 2.3562" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w7" type="box" pos="-0.0490 0.0203 0.0600" euler="0 0 2.7489" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w8" type="box" pos="-0.0530 0.0000 0.0600" euler="0 0 3.1416" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w9" type="box" pos="-0.0490 -0.0203 0.0600" euler="0 0 3.5343" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w10" type="box" pos="-0.0375 -0.0375 0.0600" euler="0 0 3.9270" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w11" type="box" pos="-0.0203 -0.0490 0.0600" euler="0 0 4.3197" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w12" type="box" pos="-0.0000 -0.0530 0.0600" euler="0 0 4.7124" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w13" type="box" pos="0.0203 -0.0490 0.0600" euler="0 0 5.1051" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w14" type="box" pos="0.0375 -0.0375 0.0600" euler="0 0 5.4978" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+<geom name="crock_w15" type="box" pos="0.0490 -0.0203 0.0600" euler="0 0 5.8905" size="0.0030 0.0106 0.0600" rgba="0.90 0.88 0.82 1" material="crock"/>
+    </body>
+    <body name="spoon" pos="0.0200 0.5000 1.0720" euler="0.12 0 0">
+      <freejoint name="spoon"/>
+      <geom name="spoon_handle" type="capsule" fromto="0.0000 0.0000 -0.1000 0.0000 0.0000 0.1500" size="0.0115" mass="0.05" material="wood"/>
+      <geom name="spoon_bowl" type="ellipsoid" pos="0.0000 0.0000 -0.1200" size="0.026 0.009 0.03" mass="0.02" material="wood"/>
+      <site name="spoon_grip" pos="0.0000 0.0000 0.1100" size="0.006"/>
+      <site name="spoon_bowl" pos="0.0000 0.0000 -0.1200" size="0.006"/>
+    </body>
+    <body name="salt" pos="-0.0800 0.0800 0.9585">
+      <freejoint name="salt"/>
+      <geom name="salt" type="cylinder" size="0.0240 0.0475" mass="0.12" rgba="0.93 0.93 0.95 1" condim="6" friction="0.9 0.02 0.01"/>
+      <geom name="salt_cap" type="cylinder" pos="0.0000 0.0000 0.0555" size="0.0228 0.0080" mass="0.01" rgba="0.75 0.76 0.8 1"/>
+      <site name="salt_grip" pos="0 0 0.005" size="0.006"/>
+      <site name="salt_cap" pos="0.0000 0.0000 0.0635" size="0.005"/>
+    </body>
+    <!-- ceiling gantry -->
+    <geom name="ceiling_l" type="box" pos="0.0000 -0.7600 2.2400" size="0.95 0.025 0.02" class="rail"/>
+    <geom name="ceiling_r" type="box" pos="0.0000 0.7600 2.2400" size="0.95 0.025 0.02" class="rail"/>
+    <geom name="hanger1" type="cylinder" pos="-0.8000 -0.7600 2.5600" size="0.0120 0.3400" class="rail"/>
+    <geom name="hanger2" type="cylinder" pos="0.8000 -0.7600 2.5600" size="0.0120 0.3400" class="rail"/>
+    <geom name="hanger3" type="cylinder" pos="-0.8000 0.7600 2.5600" size="0.0120 0.3400" class="rail"/>
+    <geom name="hanger4" type="cylinder" pos="0.8000 0.7600 2.5600" size="0.0120 0.3400" class="rail"/>
+    <body name="bridge" pos="0.0000 0.0000 2.2200">
+      <joint name="gx" type="slide" axis="1 0 0" range="-0.9 0.9" damping="40" armature="2"/>
+      <geom type="box" size="0.035 0.80 0.025" class="rail" mass="4" rgba="0.25 0.27 0.3 1"/>
+      <body name="carriage" pos="0 0 -0.05">
+        <joint name="gy" type="slide" axis="0 1 0" range="-0.7 0.7" damping="30" armature="1"/>
+        <geom type="box" size="0.07 0.07 0.03" class="rail" mass="2" rgba="0.92 0.55 0.15 1"/>
+        <geom type="cylinder" pos="0 0 -0.035" size="0.03 0.012" class="rail" mass="0.2" rgba="0.2 0.2 0.22 1"/>
+        <site name="spool" pos="0 0 -0.045" size="0.005"/>
+        <body name="hub" pos="0 0 -0.09">
+          <joint name="drop" type="slide" axis="0 0 -1" range="0 0.85" damping="25" armature="1"/>
+          <joint name="twist" type="hinge" axis="0 0 1" range="-6.3 6.3" damping="0.6" armature="0.02"/>
+          <geom type="cylinder" size="0.045 0.022" class="rail" mass="0.4" rgba="0.92 0.55 0.15 1"/>
+          <site name="hub_top" pos="0 0 0.022" size="0.005"/>
+          <body name="tentacle" pos="0 0 -0.024">
+<body name="link0" pos="0 0 0"><joint name="jx0" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="5.200" damping="0.06" armature="0.002"/><joint name="jy0" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="5.200" damping="0.06" armature="0.002"/><geom name="lg0" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0340" mass="0.0240"/>
+<body name="link1" pos="0.0000 0.0000 -0.0400"><joint name="jx1" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="5.000" damping="0.06" armature="0.002"/><joint name="jy1" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="5.000" damping="0.06" armature="0.002"/><geom name="lg1" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0328" mass="0.0230"/>
+<body name="link2" pos="0.0000 0.0000 -0.0400"><joint name="jx2" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="4.800" damping="0.06" armature="0.002"/><joint name="jy2" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="4.800" damping="0.06" armature="0.002"/><geom name="lg2" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0316" mass="0.0220"/>
+<body name="link3" pos="0.0000 0.0000 -0.0400"><joint name="jx3" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="4.600" damping="0.06" armature="0.002"/><joint name="jy3" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="4.600" damping="0.06" armature="0.002"/><geom name="lg3" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0304" mass="0.0210"/>
+<body name="link4" pos="0.0000 0.0000 -0.0400"><joint name="jx4" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="4.400" damping="0.06" armature="0.002"/><joint name="jy4" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="4.400" damping="0.06" armature="0.002"/><geom name="lg4" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0292" mass="0.0200"/>
+<body name="link5" pos="0.0000 0.0000 -0.0400"><joint name="jx5" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="4.200" damping="0.06" armature="0.002"/><joint name="jy5" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="4.200" damping="0.06" armature="0.002"/><geom name="lg5" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0279" mass="0.0190"/>
+<body name="link6" pos="0.0000 0.0000 -0.0400"><joint name="jx6" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="4.000" damping="0.06" armature="0.002"/><joint name="jy6" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="4.000" damping="0.06" armature="0.002"/><geom name="lg6" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0267" mass="0.0180"/>
+<body name="link7" pos="0.0000 0.0000 -0.0400"><joint name="jx7" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="3.800" damping="0.06" armature="0.002"/><joint name="jy7" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="3.800" damping="0.06" armature="0.002"/><geom name="lg7" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0255" mass="0.0170"/>
+<body name="link8" pos="0.0000 0.0000 -0.0400"><joint name="jx8" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="3.600" damping="0.06" armature="0.002"/><joint name="jy8" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="3.600" damping="0.06" armature="0.002"/><geom name="lg8" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0243" mass="0.0160"/>
+<body name="link9" pos="0.0000 0.0000 -0.0400"><joint name="jx9" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="3.400" damping="0.06" armature="0.002"/><joint name="jy9" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="3.400" damping="0.06" armature="0.002"/><geom name="lg9" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0231" mass="0.0150"/>
+<body name="link10" pos="0.0000 0.0000 -0.0400"><joint name="jx10" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="3.200" damping="0.06" armature="0.002"/><joint name="jy10" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="3.200" damping="0.06" armature="0.002"/><geom name="lg10" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0219" mass="0.0140"/>
+<body name="link11" pos="0.0000 0.0000 -0.0400"><joint name="jx11" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="3.000" damping="0.06" armature="0.002"/><joint name="jy11" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="3.000" damping="0.06" armature="0.002"/><geom name="lg11" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0207" mass="0.0130"/>
+<body name="link12" pos="0.0000 0.0000 -0.0400"><site name="wrist" pos="0 0 0" size="0.012" rgba="1 1 0 0.0"/><joint name="jx12" type="hinge" axis="1 0 0" range="-1.15 1.15" stiffness="2.800" damping="0.06" armature="0.002"/><joint name="jy12" type="hinge" axis="0 1 0" range="-1.15 1.15" stiffness="2.800" damping="0.06" armature="0.002"/><geom name="lg12" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0195" mass="0.0120"/><geom class="sucker" pos="0.0000 0.0160 -0.0200" size="0.0082"/>
+<body name="link13" pos="0.0000 0.0000 -0.0400"><joint name="jx13" type="hinge" axis="1 0 0" range="-1.15 1.15" stiffness="2.600" damping="0.06" armature="0.002"/><joint name="jy13" type="hinge" axis="0 1 0" range="-1.15 1.15" stiffness="2.600" damping="0.06" armature="0.002"/><geom name="lg13" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0183" mass="0.0110"/><geom class="sucker" pos="0.0000 0.0150 -0.0200" size="0.0077"/>
+<body name="link14" pos="0.0000 0.0000 -0.0400"><joint name="jx14" type="hinge" axis="1 0 0" range="-1.15 1.15" stiffness="2.400" damping="0.06" armature="0.002"/><joint name="jy14" type="hinge" axis="0 1 0" range="-1.15 1.15" stiffness="2.400" damping="0.06" armature="0.002"/><geom name="lg14" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0171" mass="0.0100"/><geom class="sucker" pos="0.0000 0.0140 -0.0200" size="0.0072"/>
+<body name="link15" pos="0.0000 0.0000 -0.0400"><joint name="jx15" type="hinge" axis="1 0 0" range="-1.15 1.15" stiffness="2.200" damping="0.06" armature="0.002"/><joint name="jy15" type="hinge" axis="0 1 0" range="-1.15 1.15" stiffness="2.200" damping="0.06" armature="0.002"/><geom name="lg15" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0158" mass="0.0090"/><geom class="sucker" pos="0.0000 0.0130 -0.0200" size="0.0067"/>
+<body name="link16" pos="0.0000 0.0000 -0.0400"><joint name="jx16" type="hinge" axis="1 0 0" range="-1.15 1.15" stiffness="2.000" damping="0.06" armature="0.002"/><joint name="jy16" type="hinge" axis="0 1 0" range="-1.15 1.15" stiffness="2.000" damping="0.06" armature="0.002"/><geom name="lg16" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0146" mass="0.0080"/><geom class="sucker" pos="0.0000 0.0120 -0.0200" size="0.0061"/>
+<body name="link17" pos="0.0000 0.0000 -0.0400"><joint name="jx17" type="hinge" axis="1 0 0" range="-1.15 1.15" stiffness="1.800" damping="0.06" armature="0.002"/><joint name="jy17" type="hinge" axis="0 1 0" range="-1.15 1.15" stiffness="1.800" damping="0.06" armature="0.002"/><geom name="lg17" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0134" mass="0.0070"/><geom class="sucker" pos="0.0000 0.0110 -0.0200" size="0.0056"/>
+<body name="link18" pos="0.0000 0.0000 -0.0400"><joint name="jx18" type="hinge" axis="1 0 0" range="-1.15 1.15" stiffness="1.600" damping="0.06" armature="0.002"/><joint name="jy18" type="hinge" axis="0 1 0" range="-1.15 1.15" stiffness="1.600" damping="0.06" armature="0.002"/><geom name="lg18" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0122" mass="0.0060"/><geom class="sucker" pos="0.0000 0.0100 -0.0200" size="0.0051"/>
+<body name="link19" pos="0.0000 0.0000 -0.0400"><joint name="jx19" type="hinge" axis="1 0 0" range="-1.15 1.15" stiffness="1.400" damping="0.06" armature="0.002"/><joint name="jy19" type="hinge" axis="0 1 0" range="-1.15 1.15" stiffness="1.400" damping="0.06" armature="0.002"/><geom name="lg19" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0110" mass="0.0050"/><geom class="sucker" pos="0.0000 0.0090 -0.0200" size="0.0046"/><site name="tip" pos="0.0000 0.0000 -0.0510" size="0.008" rgba="1 0 0 0"/>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+</body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <tendon>
+    <spatial name="cable" width="0.004" rgba="0.1 0.1 0.1 1"><site site="spool"/><site site="hub_top"/></spatial>
+    <fixed name="s0x"><joint joint="jx0" coef="1"/><joint joint="jx1" coef="1"/><joint joint="jx2" coef="1"/><joint joint="jx3" coef="1"/><joint joint="jx4" coef="1"/><joint joint="jx5" coef="1"/></fixed>
+<fixed name="s0y"><joint joint="jy0" coef="1"/><joint joint="jy1" coef="1"/><joint joint="jy2" coef="1"/><joint joint="jy3" coef="1"/><joint joint="jy4" coef="1"/><joint joint="jy5" coef="1"/></fixed>
+<fixed name="s1x"><joint joint="jx6" coef="1"/><joint joint="jx7" coef="1"/><joint joint="jx8" coef="1"/><joint joint="jx9" coef="1"/><joint joint="jx10" coef="1"/><joint joint="jx11" coef="1"/></fixed>
+<fixed name="s1y"><joint joint="jy6" coef="1"/><joint joint="jy7" coef="1"/><joint joint="jy8" coef="1"/><joint joint="jy9" coef="1"/><joint joint="jy10" coef="1"/><joint joint="jy11" coef="1"/></fixed>
+<fixed name="s2x"><joint joint="jx12" coef="1"/><joint joint="jx13" coef="1"/><joint joint="jx14" coef="1"/><joint joint="jx15" coef="1"/></fixed>
+<fixed name="s2y"><joint joint="jy12" coef="1"/><joint joint="jy13" coef="1"/><joint joint="jy14" coef="1"/><joint joint="jy15" coef="1"/></fixed>
+<fixed name="s3x"><joint joint="jx16" coef="1"/><joint joint="jx17" coef="1"/><joint joint="jx18" coef="1"/><joint joint="jx19" coef="1"/></fixed>
+<fixed name="s3y"><joint joint="jy16" coef="1"/><joint joint="jy17" coef="1"/><joint joint="jy18" coef="1"/><joint joint="jy19" coef="1"/></fixed>
+  </tendon>
+  <contact>
+    <exclude body1="hub" body2="link0"/>
+  </contact>
+  <actuator>
+    <position name="a_gx" joint="gx" kp="3000" kv="300" ctrlrange="-0.9 0.9"/>
+    <position name="a_gy" joint="gy" kp="2000" kv="200" ctrlrange="-0.7 0.7"/>
+    <position name="a_drop" joint="drop" kp="2500" kv="250" ctrlrange="0 0.85"/>
+    <position name="a_twist" joint="twist" kp="40" kv="4" ctrlrange="-6.3 6.3"/>
+    <position name="a_s0x" tendon="s0x" kp="60" kv="3.00" ctrlrange="-3.30 3.30" forcerange="-72.0 72.0"/>
+<position name="a_s0y" tendon="s0y" kp="60" kv="3.00" ctrlrange="-3.30 3.30" forcerange="-72.0 72.0"/>
+<position name="a_s1x" tendon="s1x" kp="40" kv="2.00" ctrlrange="-3.30 3.30" forcerange="-48.0 48.0"/>
+<position name="a_s1y" tendon="s1y" kp="40" kv="2.00" ctrlrange="-3.30 3.30" forcerange="-48.0 48.0"/>
+<position name="a_s2x" tendon="s2x" kp="16" kv="0.80" ctrlrange="-4.60 4.60" forcerange="-19.2 19.2"/>
+<position name="a_s2y" tendon="s2y" kp="16" kv="0.80" ctrlrange="-4.60 4.60" forcerange="-19.2 19.2"/>
+<position name="a_s3x" tendon="s3x" kp="12" kv="0.60" ctrlrange="-4.60 4.60" forcerange="-14.4 14.4"/>
+<position name="a_s3y" tendon="s3y" kp="12" kv="0.60" ctrlrange="-4.60 4.60" forcerange="-14.4 14.4"/>
+    <adhesion name="suck12" body="link12" ctrlrange="0 1" gain="4"/>
+<adhesion name="suck13" body="link13" ctrlrange="0 1" gain="4"/>
+<adhesion name="suck14" body="link14" ctrlrange="0 1" gain="4"/>
+<adhesion name="suck15" body="link15" ctrlrange="0 1" gain="4"/>
+<adhesion name="suck16" body="link16" ctrlrange="0 1" gain="4"/>
+<adhesion name="suck17" body="link17" ctrlrange="0 1" gain="4"/>
+<adhesion name="suck18" body="link18" ctrlrange="0 1" gain="4"/>
+<adhesion name="suck19" body="link19" ctrlrange="0 1" gain="4"/>
+  </actuator>
+  <equality>
+    <weld name="grip_lid" body1="link15" body2="lid" active="false" solref="0.01 1"/>
+    <weld name="grip_salt" body1="link15" body2="salt" active="false" solref="0.01 1"/>
+    <weld name="grip_spoon" body1="link15" body2="spoon" active="false" solref="0.01 1"/>
+  </equality>
+  <sensor>
+    <framepos name="tip_pos" objtype="site" objname="tip"/>
+  </sensor>
+</mujoco>

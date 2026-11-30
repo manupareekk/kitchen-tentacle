@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>kitchen-tentacle</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+  #view { position: absolute; inset: 0; }
+  #ui { position: absolute; left: 16px; bottom: 16px; width: min(440px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; }
+  #log { max-height: 34vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .msg { padding: 6px 10px; border-radius: 10px; background: rgba(20,20,20,.72); backdrop-filter: blur(6px); width: fit-content; max-width: 100%; }
+  .msg.you { background: rgba(40,90,170,.85); align-self: flex-end; }
+  .msg.brain { color: #9fd3a0; }
+  .msg.bot { color: #ffc89a; }
+  form { display: flex; gap: 6px; }
+  input[type=text] { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid #444; background: rgba(15,15,15,.85); color: #eee; font-size: 15px; }
+  button { padding: 8px 12px; border-radius: 10px; border: 1px solid #555; background: rgba(30,30,30,.85); color: #eee; cursor: pointer; }
+  button:hover { background: rgba(60,60,60,.9); }
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  #chips button { font-size: 12px; padding: 5px 9px; }
+  #hud { position: absolute; right: 16px; top: 16px; padding: 10px 14px; border-radius: 12px; background: rgba(15,15,15,.72); min-width: 180px; }
+  #hud .row { display: flex; justify-content: space-between; gap: 12px; }
+  #therm { height: 6px; border-radius: 3px; background: #333; margin: 6px 0 4px; overflow: hidden; }
+  #therm div { height: 100%; width: 0; background: linear-gradient(90deg, #3a8ee6, #e6a03a, #e6463a); transition: width .3s; }
+  #title { position: absolute; left: 16px; top: 14px; font-weight: 600; font-size: 16px; text-shadow: 0 1px 4px #000; }
+  #title small { display: block; font-weight: 400; opacity: .7; font-size: 12px; }
+  label { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .85; }
+  body.video #ui form, body.video #chips, body.video #hud label, body.video #hud button { display: none; }
+  body.video #ui { width: calc(100% - 64px); left: 32px; bottom: 140px; font-size: 38px; }
+  body.video .msg { padding: 12px 20px; border-radius: 18px; }
+  body.video #hud { font-size: 34px; min-width: 380px; right: 32px; top: 40px; padding: 18px 24px; border-radius: 20px; }
+  body.video #title { font-size: 46px; left: 32px; top: 40px; max-width: 560px; }
+  body.video #title small { font-size: 28px; }
+  body.video #ui, body.video #hud, body.video #title { zoom: var(--vz, 1); }
+  #status { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); opacity:.7 }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="status">connecting to sim...</div>
+<div id="title">kitchen-tentacle<small>ceiling-rail octopus arm · MuJoCo in a Gaussian-splat kitchen</small></div>
+<div id="hud">
+  <div class="row"><span>Burner</span><b id="h-stove">off</b></div>
+  <div class="row"><span>Pot</span><b id="h-temp">20°C</b></div>
+  <div id="therm"><div></div></div>
+  <div class="row"><span>Lid</span><b id="h-lid">on</b></div>
+  <div class="row"><span>Arm</span><b id="h-task">idle</b></div>
+  <label><input type="checkbox" id="auto" checked /> autonomy (react to boiling)</label>
+  <div style="display:flex;gap:6px;margin-top:6px"><button id="reset">reset</button><button id="hot">near boil</button></div>
+</div>
+<div id="ui">
+  <div id="log"></div>
+  <div id="chips"></div>
+  <form id="f"><input id="q" type="text" placeholder='Tell the arm what to do, e.g. "take the lid off and stir"' autocomplete="off" /><button>Send</button></form>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
