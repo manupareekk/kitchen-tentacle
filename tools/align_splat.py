@@ -21,7 +21,7 @@ def fit_plane(p, al):
         n /= np.linalg.norm(n); k = (np.abs((P - s[0]) @ n) < 0.02).sum()
         if k > best[0]: best = (k, (n, s[0]))
     n, o = best[1]; Q = P[np.abs((P - o) @ n) < 0.03]; cen = Q.mean(0)
-    n = np.linalg.svd(Q - cen)[2][2]
+    n = np.linalg.svd(Q - cen, full_matrices=False)[2][2]
     if n[1] > 0: n = -n  # COLMAP y-down: up is -y
     ex = np.cross([0, 0, 1.], n); ex /= np.linalg.norm(ex); ey = np.cross(n, ex)
     return cen, np.stack([ex, ey, n])
