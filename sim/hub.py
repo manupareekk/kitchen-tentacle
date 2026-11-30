@@ -29,6 +29,7 @@ class Hub:
         self.c = Kitchen(m, d, log, runner=self.R, prefix='a_')
         self.arm = {'a_': self.c, **{p: Kitchen(m, d, log, prefix=p, world=self.c) for p in ('b_', 'c_')}}
         self.c.autonomy = False
+        for k in self.arm.values(): k.salt_home[:2] = model.WORLD['hub_salt']
         say = self.c.say; self.msgs = []
         for p, k in self.arm.items():
             k.events = self.c.events
@@ -104,7 +105,7 @@ class Hub:
                     if n[:2] in ARMS: hit.add(n[:2])
         return hit
 
-    def jar(self, to=(-0.6, -0.12)):
+    def jar(self, to=(-0.62, 0.12)):
         """All three arms close around the flour jar like a soft multi-finger hand; the hub carries it."""
         c = self.c; m, d = self.m, self.d
         jb = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, 'jar')

@@ -180,7 +180,7 @@
       <site name="spoon_grip" pos="0.0000 0.0000 0.1100" size="0.006"/>
       <site name="spoon_bowl" pos="0.0000 0.0000 -0.1200" size="0.006"/>
     </body>
-    <body name="salt" pos="-0.0800 0.0800 0.9585">
+    <body name="salt" pos="-0.1500 0.1000 0.9585">
       <freejoint name="salt"/>
       <geom name="salt" type="cylinder" size="0.0240 0.0475" mass="0.12" rgba="0.93 0.93 0.95 1" condim="6" friction="0.9 0.02 0.01"/>
       <geom name="salt_cap" type="cylinder" pos="0.0000 0.0000 0.0555" size="0.0228 0.0080" mass="0.01" rgba="0.75 0.76 0.8 1"/>

@@ -324,7 +324,7 @@ def build(room=False, hub=False):
     top = cz + 2 * shz
     bx, by = sx + 0.13 * math.cos(st['yaw']) - (-0.10) * math.sin(st['yaw']), sy + 0.13 * math.sin(st['yaw']) + (-0.10) * math.cos(st['yaw'])
     cr = W['crock']['pos']
-    sl = W['salt']['pos']
+    sl = W['hub_salt'] if hub else W['salt']['pos']  # hub: away from the lid path and the jar's put-down spot
     lid_z = top + POT_H + 0.003
     arms = [hub_arm()] if hub else [arm(*a_[:3], rgba=a_[3], room=True) for a_ in ARMS_ROOM] if room else [arm()]
     OLD_FLOOR = f'''<geom name="floor" type="plane" size="3 3 0.05" class="hidden"/>
