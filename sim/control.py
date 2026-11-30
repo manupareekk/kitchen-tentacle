@@ -45,10 +45,12 @@ def frame(x, z):
 
 
 class Tentacle:
-    def __init__(self, m, d, prefix=''):
+    def __init__(self, m, d, prefix='', base_prefix=None):
+        """base_prefix: name prefix of the gantry joints (gx, gy, drop, twist) when several tentacles share one hub."""
         self.m, self.d, self.prefix = m, d, prefix
-        jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, prefix + n)
-        aid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, prefix + n)
+        bp = prefix if base_prefix is None else base_prefix
+        jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, (bp if n in V[:4] else prefix) + n)
+        aid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, (bp if n[2:] in V[:4] else prefix) + n)
         self.site = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, prefix + 'wrist')
         self.tip = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, prefix + 'tip')
         self.cols, self.qadr = [], []
@@ -60,6 +62,7 @@ class Tentacle:
                 js = [jid(f'j{ax}{i}') for i in range(a, b)]
                 self.cols.append([m.jnt_dofadr[j] for j in js]); self.qadr.append([m.jnt_qposadr[j] for j in js])
         self.act = [aid('a_' + v) for v in V]
+        assert min(self.act) >= 0, f'missing actuator for tentacle {prefix!r}'
         self.hand_act = [aid(f'a_s{k}{ax}') for k in (2, 3) for ax in 'xy']
         self.suck_act = [aid(f'suck{i}') for i in SUCKER_LINKS]
         self.lo = np.array([m.actuator_ctrlrange[a][0] for a in self.act])
@@ -76,7 +79,7 @@ class Tentacle:
             self.hand_q[k] = [m.jnt_qposadr[jid(f'jx{i}')] for i in range(a, b)]
             self.hand_qy[k] = [m.jnt_qposadr[jid(f'jy{i}')] for i in range(a, b)]
         self.vref = self.vals()
-        self.correct = True
+        self.correct = True; self.lead = True
         for i, a in enumerate(self.act): d.ctrl[a] = self.vals()[i]
 
     # --- state -------------------------------------------------------------
@@ -126,8 +129,14 @@ class Tentacle:
             dx = np.linalg.solve(A.T @ A + 0.01 ** 2 * np.eye(len(V)), A.T @ b)
             self.vref = np.clip(self.vref + dx * WEIGHT, self.lo, self.hi)
 
+    def take_lead(self):
+        """This arm's IK now drives the shared gantry; start from where everything is."""
+        self.lead = True; self.vref = self.vals(); self.integ[:] = 0; self.tp, self.tR = self.wrist()
+
     def tick(self):
         d = self.d
+        if not self.lead:  # a follower on a shared hub: sections hold their last command, only the hand moves
+            return self._hand_tick()
         if self.tp is None:
             self.tp, self.tR = self.wrist()
         self.ik(self.dref, self.tp, self.tR)
@@ -143,6 +152,10 @@ class Tentacle:
             self.integ = np.clip(self.integ + 0.15 * dv, -0.6, 0.6)
         cmd = np.clip(self.vref + self.integ, self.lo, self.hi)
         for i, a in enumerate(self.act): d.ctrl[a] = cmd[i]
+        self._hand_tick()
+
+    def _hand_tick(self):
+        d = self.d
         step = self.hand_rate * CTRL_DT
         self.hand += np.clip(self.hand_goal - self.hand, -step, step)
         d.ctrl[self.hand_act[0]] = self.hand[0]; d.ctrl[self.hand_act[1]] = 0
@@ -204,9 +217,9 @@ class Arm(Motion):
 class Runner(Motion):
     """Drives physics + control ticks for every arm; skills are generators that yield per tick."""
 
-    def __init__(self, m, d, on_frame=None, prefixes=('',)):
+    def __init__(self, m, d, on_frame=None, prefixes=('',), base_prefix=None):
         self.m, self.d = m, d
-        self.bots = [Tentacle(m, d, p) for p in prefixes]
+        self.bots = [Tentacle(m, d, p, base_prefix) for p in prefixes]
         self.bot = self.bots[0]
         self.arms = {p: Arm(self, b) for p, b in zip(prefixes, self.bots)}
         self.substeps = int(round(CTRL_DT / m.opt.timestep))

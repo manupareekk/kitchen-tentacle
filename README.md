@@ -62,6 +62,27 @@ python tools/compose.py /tmp/roomvid room.mp4 --speed 2.4x --title "Three octopu
 
 In room mode the brain also takes `make soup, all three arms` (any command with "all three", "team" or "together").
 
+## One hub, three tentacles, light gantry
+
+`model.build(hub=True)` (`assets/hub.xml`) replaces the three bridges with one consumer-scale gantry: 2040 aluminium
+extrusion rails on short ceiling brackets, GT2 belts, NEMA 17-sized motors, a winch drop and a pan joint. One
+190 mm hub carries three tentacles at 120 degrees, splayed 12 degrees outward.
+
+- **Shared base:** `sim/hub.py` gives the gantry to one arm at a time (`Hub.lead`). The leader's IK drives the base and
+  its own sections; the other two coil up out of the way (`STOW`). Arm A does burner + lid, B stirs, C salts.
+- **Three-arm wrap:** `Hub.jar()` opens all three arms around a 0.9 kg flour jar, coils them round it, checks that at
+  least two arms touch it, lifts it with the hub and sets it down upright 0.62 m away.
+- **Build list and comparison:** `docs/BUILD.md` (about $1.6k parts) and `docs/COMPARISON.md` (vs humanoids and fixed
+  arms for cooking, wiping and fetching).
+
+```bash
+python sim/hub.py                                   # headless soup + jar move
+HUB=1 PORT=8767 python server/serve.py              # live preview
+MUJOCO_GL=egl python tools/room_video.py /tmp/hubvid --hub
+```
+
+In hub mode the brain also takes `pick up the flour jar with all three arms` (any command with "jar" or "flour").
+
 ### Not modelled (IRL gaps)
 
 Tentacles cannot collide with each other (no inter-arm contact check), state is perfect (no camera shape estimation),
@@ -70,4 +91,4 @@ grasps are held by a weld once wrapped, and the rail hardware is visual only (th
 ## Layout
 
 `sim/model.py` (MJCF generator) · `sim/control.py` (IK) · `sim/kitchen.py` (skills, heat, autonomy) ·
-`sim/brain.py` · `sim/team.py` (three-arm scheduling) · `sim/session.py` · `server/serve.py` · `web/` · `tools/`
+`sim/brain.py` · `sim/team.py` (three-arm scheduling) · `sim/hub.py` (shared hub) · `sim/session.py` · `server/serve.py` · `web/` · `tools/`
