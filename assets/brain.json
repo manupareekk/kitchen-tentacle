@@ -1,0 +1,102 @@
+{
+ "tasks": {
+  "stove_on": [
+   "turn on",
+   "switch on",
+   "heat up",
+   "heat it",
+   "start the stove",
+   "start the burner",
+   "start cooking",
+   "fire up",
+   "boil"
+  ],
+  "stove_off": [
+   "turn off",
+   "switch off",
+   "kill the heat",
+   "stop the stove",
+   "stop cooking",
+   "heat off",
+   "stove off",
+   "burner off"
+  ],
+  "lid_off": [
+   "lid off",
+   "off the lid",
+   "remove the lid",
+   "lift the lid",
+   "take the lid",
+   "uncover",
+   "open the pot",
+   "take off the lid"
+  ],
+  "lid_on": [
+   "lid on",
+   "lid back",
+   "put the lid",
+   "cover",
+   "close the pot",
+   "replace the lid",
+   "back on",
+   "put it back",
+   "put it on"
+  ],
+  "stir": [
+   "stir",
+   "mix"
+  ],
+  "salt": [
+   "salt",
+   "season"
+  ],
+  "home": [
+   "go home",
+   "park",
+   "rest",
+   "go back",
+   "retract",
+   "stand by"
+  ]
+ },
+ "macros": {
+  "cook": {
+   "match": [
+    "make soup",
+    "cook",
+    "make dinner",
+    "start dinner"
+   ],
+   "tasks": [
+    "stove_on",
+    "lid_off",
+    "salt",
+    "stir",
+    "lid_on"
+   ]
+  }
+ },
+ "order_words": [
+  "then",
+  "and then",
+  "after that",
+  "afterwards",
+  "and",
+  ",",
+  ".",
+  ";"
+ ],
+ "needs_lid_off": [
+  "stir",
+  "salt"
+ ],
+ "describe": {
+  "stove_on": "turn the burner on",
+  "stove_off": "turn the burner off",
+  "lid_off": "take the lid off",
+  "lid_on": "put the lid on",
+  "stir": "stir the pot",
+  "salt": "salt the pot",
+  "home": "park"
+ }
+}
