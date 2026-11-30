@@ -40,7 +40,34 @@ MUJOCO_GL=egl python tools/video.py /tmp/shots /tmp/vid   # MuJoCo frames, depth
 python tools/compose.py /tmp/vid kitchen-tentacle.mp4 --speed 2.4x   # captions + HUD, H.264 1080x1920
 ```
 
+## Three-arm room
+
+`model.build(room=True)` (written to `assets/room.xml`) puts three prefixed arms (`l_`, middle, `r_`) on one pair of
+ceiling rails in a full synthetic kitchen: walls, island with the cooktop, back counter with sink, uppers, fridge.
+
+- **Ceiling hardware (visual):** unistrut and hanger rods, aluminium extrusion with a steel linear guide and a gear rack
+  per side, cable trays with drag chain. Each bridge has end trucks on the guides, a rack-pinion servo per side, a belt
+  for the cross axis and its own drag chain. Each carriage has a winch drum + servo and a 4-servo tendon pack.
+- **Scheduling:** bridges share the rails, so they keep their left-to-right order. `sim/team.py` assigns each task to an
+  arm (right: burner + lid, left: salt, middle: stir) and parks the other bridges out of the way first. The end trucks
+  collide, and `Team.min_gap` records the closest bridge spacing (touching is 0.15 m).
+
+```bash
+python sim/team.py                                  # headless three-arm soup, prints bridge spacing
+ROOM=1 PORT=8766 python server/serve.py             # live preview of the room (no splat)
+MUJOCO_GL=egl python tools/room_video.py /tmp/roomvid
+python tools/compose.py /tmp/roomvid room.mp4 --speed 2.4x --title "Three octopus arms, one ceiling" \
+  --sub "MuJoCo room sim: rails, rack-pinion servos, winches"
+```
+
+In room mode the brain also takes `make soup, all three arms` (any command with "all three", "team" or "together").
+
+### Not modelled (IRL gaps)
+
+Tentacles cannot collide with each other (no inter-arm contact check), state is perfect (no camera shape estimation),
+grasps are held by a weld once wrapped, and the rail hardware is visual only (the servos are ideal position actuators).
+
 ## Layout
 
 `sim/model.py` (MJCF generator) · `sim/control.py` (IK) · `sim/kitchen.py` (skills, heat, autonomy) ·
-`sim/brain.py` · `sim/session.py` · `server/serve.py` · `web/` · `tools/`
+`sim/brain.py` · `sim/team.py` (three-arm scheduling) · `sim/session.py` · `server/serve.py` · `web/` · `tools/`

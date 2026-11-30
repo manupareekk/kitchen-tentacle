@@ -25,10 +25,16 @@ class GraspFailed(Exception):
 
 
 class Kitchen:
-    def __init__(self, m, d, log=print):
-        self.m, self.d, self.log = m, d, log
-        self.r = Runner(m, d)
-        self.r.hooks.append(lambda r: self.tick())
+    def __init__(self, m, d, log=print, runner=None, prefix='', world=None):
+        """world=None: this object owns the kitchen state and the Runner. Otherwise it is an extra arm's
+        skill set sharing world's state (stove, temperature) and runner."""
+        self.m, self.d, self.log, self.p = m, d, log, prefix
+        self.world = world or self
+        if world is None:
+            self.r = runner or Runner(m, d)
+            self.r.hooks.append(lambda r: self.tick())
+        else:
+            self.r = world.r.arms[prefix]
         cz = WORLD['counter_z']; self.cz = cz
         self.top = cz + 2 * WORLD['stove']['half'][2]
         self.pot = np.array([*WORLD['stove']['pos'], self.top])
@@ -36,10 +42,15 @@ class Kitchen:
         self.lid_rest = np.array([*WORLD['lid_rest'], cz + 0.016 + 0.013 + 0.002])
         self.salt_home = np.array([*WORLD['salt']['pos'], cz + SALT_H / 2 + 0.002])
         self.crock = np.array([*WORLD['crock']['pos'], cz])
-        self.stove_on = False; self.temp = 20.0; self.autonomy = True; self.auto_fired = False
+        if world is None: self._stove, self._temp = False, 20.0
+        self.autonomy = True; self.auto_fired = False; self.auto_paused = False
         self.held = None; self.queue = []; self.events = []
         self.button = self.site('button')
-        self.hand_bodies = {self.body(f'link{i}') for i in range(20)}
+        self.hand_bodies = {self.body(f'{prefix}link{i}') for i in range(20)}
+        self.home_pos = [-0.2, 0.5, 1.55]
+
+    stove_on = property(lambda s: s.world._stove, lambda s, v: setattr(s.world, '_stove', v))
+    temp = property(lambda s: s.world._temp, lambda s, v: setattr(s.world, '_temp', v))
 
     # --- helpers -----------------------------------------------------------
     def site(self, n): return mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, n)
@@ -66,7 +77,7 @@ class Kitchen:
         self.d.xfrc_applied[lid] = 0
         if self.boiling() and self.lid_on() and self.held != 'lid':
             if int(self.d.time * 7) % 3 == 0: self.d.xfrc_applied[lid, 2] = 2.6
-            if self.autonomy and not self.auto_fired:
+            if self.autonomy and not self.auto_fired and not self.auto_paused:
                 self.auto_fired = True
                 self.say('Pot is boiling with the lid on: taking the lid off, stirring, turning the heat off.')
                 self.queue[:0] = ['lid_off', 'stir', 'stove_off']
@@ -97,7 +108,7 @@ class Kitchen:
     def home(self):
         yield from self.transit()
         yield from self.r.hand(0, 0, 0.8)
-        yield from self.r.move([-0.2, 0.5, 1.55], frame([1, 0, 0], Z), 2.5, 'full')
+        yield from self.r.move(self.home_pos, frame([1, 0, 0], Z), 2.5, 'full')
 
     def grasp(self, name, tries=2):
         for k in range(tries):
@@ -139,7 +150,7 @@ class Kitchen:
     def weld(self, name, on, obj_pose=None):
         """Grip lock: once the hand has wrapped and the suckers fire, hold the object rigidly to the hand."""
         m, d = self.m, self.d
-        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f'grip_{name}')
+        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f'grip_{self.p}{name}')
         if on:
             b1, b2 = m.eq_obj1id[e], m.eq_obj2id[e]
             R1 = d.xmat[b1].reshape(3, 3)
@@ -248,11 +259,11 @@ class Kitchen:
         yield from self.carry(spoon_for_bowl(self.crock + [0, 0, 0.05]), dur=3.0, lift=0.24)
         yield from self.release()
 
-    def salt(self):
+    def salt(self, fetch=True):
         r = self.r
         if self.lid_on(): yield from self.lid_off()
         self.say('Adding salt.')
-        yield from self.grasp('salt')
+        if fetch: yield from self.grasp('salt')
         yield from self.carry(self.pot + [0.0, 0.03, 0.17], dur=3.2, lift=0.06)
         R0 = r.bot.tR.copy(); p0 = r.bot.tp.copy(); t = -R0[:, 2]
         Rt = rot_about(t, 2.2) @ R0
