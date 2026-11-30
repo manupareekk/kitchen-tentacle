@@ -15,7 +15,7 @@ import splat_io
 from session import Sim
 
 W, H, STEP = 1080, 1920, 4  # 4 control steps (0.08 s sim) per 30 fps frame = 2.4x
-SHOTS = {'wide': ((0.85, -0.95, 1.75), (0.12, 0.25, 1.42), 58), 'close': ((0.55, -0.38, 1.42), (0.17, 0.24, 1.08), 50)}
+SHOTS = {'wide': ((0.85, -0.95, 1.75), (0.12, 0.25, 1.42), 58), 'close': ((0.68, -0.52, 1.62), (0.16, 0.24, 1.22), 52)}
 CLOSE_TASKS = {'stir', 'salt'}
 STORY = [{'cmd': 'turn on the stove'}, {'hot': 96, 'wait': 1.0}, {'cmd': 'add salt', 'idle': 1.0},
          {'cmd': 'put the lid on and park', 'idle': 1.0}]

@@ -35,7 +35,7 @@ Toggle autonomy, or hit "near boil" to watch it react.
 ```bash
 npm run dev & python server/serve.py &
 node tools/bg.mjs /tmp/shots/wide.jpg 0.85,-0.95,1.75,0.12,0.25,1.42 58     # splat-only backgrounds (Chrome CDP :29229)
-node tools/bg.mjs /tmp/shots/close.jpg 0.55,-0.38,1.42,0.17,0.24,1.08 50
+node tools/bg.mjs /tmp/shots/close.jpg 0.68,-0.52,1.62,0.16,0.24,1.22 52
 MUJOCO_GL=egl python tools/video.py /tmp/shots /tmp/vid   # MuJoCo frames, depth-occluded against the splat
 python tools/compose.py /tmp/vid kitchen-tentacle.mp4 --speed 2.4x   # captions + HUD, H.264 1080x1920
 ```
