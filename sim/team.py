@@ -76,11 +76,11 @@ class Team:
         return self.seq(pre, self.par(*clear), self.arm[p].task(name))
 
     def routine(self):
-        """Stove + lid (right) while salt is fetched (left); stir (middle); salt (left); lid back (right)."""
+        """Stove + lid (right) while salt is fetched (left); stir (middle); salt (left); stove off + lid (right)."""
         c, r, l = self.c, self.arm['r_'], self.arm['l_']
         self.phase = 'stove + lid | fetch salt'
         yield from self.par(
-            self.seq(self.park('', [0.18, 0.62, 1.6], 2.0),  # wait between the busy outer arms
+            self.seq(self.park('', [0.15, 0.62, 1.6], 2.0),  # wait between the busy outer arms
                      self.wait_until(lambda: self.bridges()[0] < -0.4), self.park('', [0.0, 0.62, 1.6], 1.5)),
             self.seq(r.poke(True), r.lid_off(), self.park('r_', r.home_pos)),
             self.seq(l.grasp('salt'), l.carry(np.array([-0.5, 0.12, 1.25]), dur=2.5, lift=0.1)))
@@ -92,9 +92,9 @@ class Team:
         self.phase = 'lid on'
         yield from self.park('l_', l.home_pos)
         yield from self.park('', [-0.3, 0.55, 1.6], 2.5)
-        yield from r.lid_on_task()
         self.phase = 'stove off'
-        yield from r.poke(False)
+        yield from r.poke(False)  # before the lid, so a boiling covered pot doesn't trigger autonomy
+        yield from r.lid_on_task()
         self.phase = 'park'
         yield from self.par(self.park('r_', r.home_pos), c.home())
         self.phase = 'done'
