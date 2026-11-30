@@ -15,6 +15,7 @@ class Sim:
         self.speed = 1.0; self.paused = False; self.lockstep = False; self.pending = 0
 
     def reset(self):
+        if getattr(self, 'gen', None) is not None: self.gen.close()  # runs task cleanup (e.g. restores collisions)
         self.d = mujoco.MjData(self.m); mujoco.mj_forward(self.m, self.d)
         self.log = []
         self.k = Kitchen(self.m, self.d, log=lambda s: None)
