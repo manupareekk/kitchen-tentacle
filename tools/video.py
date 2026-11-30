@@ -6,7 +6,7 @@ add steam/salt particles, and dump frames for tools/compose.py to caption.
 
     MUJOCO_GL=egl python tools/video.py /tmp/shots /tmp/vid
 """
-import json, math, os, sys
+import hashlib, json, math, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'sim')); sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import numpy as np, mujoco
@@ -64,7 +64,8 @@ def main(shots_dir, out):
     bg = {n: np.asarray(Image.open(os.path.join(shots_dir, f'{n}.jpg')).convert('RGB').resize((W, H)), float) for n in SHOTS}
     depth = {}
     for n in SHOTS:
-        p = os.path.join(shots_dir, f'{n}_depth.npy')
+        key = hashlib.md5(repr((SHOTS[n], W, H)).encode()).hexdigest()[:8]  # depth is tied to the camera
+        p = os.path.join(shots_dir, f'{n}_{key}_depth.npy')
         if not os.path.exists(p): np.save(p, splat_depth(SHOTS[n], pts))
         depth[n] = np.load(p)
     ren = mujoco.Renderer(m, H, W)
