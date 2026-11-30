@@ -146,6 +146,7 @@ def arm(p='', x0=0.0, xr=(-0.9, 0.9), rgba=None, room=False):
 
 HUB_ARMS = [('a_', 0.0, '0.85 0.38 0.30 1'), ('b_', 2.0944, '0.90 0.55 0.26 1'), ('c_', 4.1888, '0.78 0.30 0.42 1')]
 HUB_R, HUB_SPLAY = 0.07, 0.22
+EXT_RETRACT, EXT_OUT = 0.25, 0.05  # per-arm spool: pull the arm up into its sleeve, or pay out a little
 
 
 def quat_zx(az, ax):
@@ -173,7 +174,11 @@ def hub_arm():
     for p, az, rgba in HUB_ARMS:
         t, a = tentacle_act(p); tendons += t; acts += a
         mounts.append(f'<body name="{p}tentacle" pos="{f(HUB_R * math.cos(az), HUB_R * math.sin(az), -0.062)}" quat="{quat_zx(az - math.pi / 2, HUB_SPLAY)}">'
-                      f'<geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/>\n{tentacle(p, rgba)}\n</body>')
+                      f'<geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/>'
+                      f'<geom class="hw" type="cylinder" pos="0 0 {EXT_RETRACT / 2 + 0.01:.4f}" size="0.037 {EXT_RETRACT / 2:.4f}" material="alu" rgba="0.6 0.62 0.65 0.35"/>'  # sleeve the arm retracts into
+                      f'<body name="{p}ext"><joint name="{p}ext" type="slide" axis="0 0 -1" range="{-EXT_RETRACT} {EXT_OUT}" damping="30" armature="0.3"/><inertial pos="0 0 0" mass="0.05" diaginertia="1e-5 1e-5 1e-5"/>'
+                      f'\n{tentacle(p, rgba)}\n</body></body>')
+        acts.append(f'<position name="{p}a_ext" joint="{p}ext" kp="1500" kv="150" ctrlrange="{-EXT_RETRACT} {EXT_OUT}"/>')
         eq += [f'<weld name="grip_{p}{o}" body1="{p}link15" body2="{o}" active="false" solref="0.01 1"/>' for o in ('lid', 'salt', 'spoon', 'pot', 'jar', 'jar_cap')]
         eq.append(f'<connect name="turn_{p}cap" body1="{p}link15" body2="jar_cap" anchor="0 0 0" active="false" solref="0.01 1"/>')
         mounts.append(f'<geom class="hw" type="box" pos="{f(0.045 * math.cos(az + 1.0472), 0.045 * math.sin(az + 1.0472), 0.012)}" euler="0 0 {az:.4f}" size="0.021 0.021 0.019" material="servo"/>')
@@ -217,7 +222,7 @@ def hub_arm():
     return dict(body=body,
                 tendon='<spatial name="cable" width="0.003" rgba="0.1 0.1 0.1 1"><site site="spool"/><site site="hub_top"/></spatial>\n    ' + '\n    '.join(tendons),
                 act='\n    '.join(gantry + acts), eq='\n    '.join(eq),
-                contact=''.join(f'<exclude body1="hub" body2="{p}link0"/><exclude body1="hub" body2="{p}link1"/>' for p, _, _ in HUB_ARMS))
+                contact=''.join(f'<exclude body1="{b}" body2="{p}link{i}"/>' for p, _, _ in HUB_ARMS for b in ('hub', f'{p}tentacle') for i in range(8)))
 
 
 def bridge_hardware(p):

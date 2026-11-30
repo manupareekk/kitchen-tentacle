@@ -17,7 +17,7 @@ OPEN = (0.35, 0.0, 0.25, 0.0, 0.0, 0.0)
 SPREAD = (0.7, 0.0, 0.8, 0.0, 2.0, 2.0)
 WRAP = (-0.2, 0.0, -0.5, 0.0, -2.0, -2.5)  # proximal in a little, distal coils round the jar
 TUCK = (1.4, 0.0, 1.8, 0.0, HOOK, HOOK)  # holding something up and out of the way while another arm works
-PIN_WIN = np.array([0.10, 0.10, 0.03, 0.6])  # gantry freedom (x, y, drop, twist) while an arm holds
+PIN_WIN = np.array([0.10, 0.10, 0.15, 0.6])  # gantry freedom (x, y, drop, twist) while an arm holds
 THREAD_PITCH = 0.004   # cap rise per turn (m)
 CAP_TURNS = 0.75       # turns until the cap comes free
 THREAD_TORQUE = 0.25   # thread friction (N m): more than the jar's own grip on the counter, so it must be held
@@ -72,8 +72,10 @@ class Hub:
         if self.leader == p and self.bot[p].lead and all(self.pose[q] == 'stow' for q in ARMS if q != p and q not in busy): return
         old = self.leader
         if self.bot[old].lead and old != p:
-            if old not in busy: yield from self.arm[old].transit()  # lift clear before the old leader coils up
-            self.bot[old].lead = False  # a holding arm freezes its sections; the hub is pinned so it isn't dragged
+            if self.pose[old] == 'hold': self.bot[old].go_local()  # sections + spool keep its grip point still as the hub moves
+            else:
+                if old not in busy: yield from self.arm[old].transit()  # lift clear before the old leader coils up
+                self.bot[old].lead = False
         yield from self.par(*(self.shape(q, STOW) for q in ARMS if q != p and q not in busy and self.pose[q] != 'stow'),
                             self.shape(p, (0, 0, 0, 0, 0, 0)) if self.pose[p] not in ('straight', 'hold', 'tuck') else None)
         if self.pose[p] == 'tuck':
@@ -229,7 +231,7 @@ class Hub:
     def stir_held(self, holder='c_'):
         """B stirs while C holds a pot handle so the spoon can't drag the pot round the burner."""
         kb, kh = self.arm['b_'], self.arm[holder]
-        if self.c.lid_on(): yield from self.lid_aside()
+        if self.c.lid_on(): yield from self.seq(self.lead('a_'), self.c.lid_off())  # a lid held aloft would swing into things here
         yield from self.lead('b_')
         kb.say('Getting the spoon.')
         yield from kb.grasp('spoon')
@@ -378,7 +380,7 @@ class Hub:
         for _ in range(int(0.4 / CTRL_DT)): yield
         for k in (p, q):
             self.arm[k].weld(self.arm[k].held, False); self.arm[k].held = None; self.bot[k].suck = 0
-        yield from self.par(self.shape(p, (*self.bot[p].vals()[4:], 0, 0), 0.8), self.shape(q, (*self.bot[q].vals()[4:], 0, 0), 0.8))
+        yield from self.par(self.shape(p, (*self.bot[p].vals()[4:8], 0, 0), 0.8), self.shape(q, (*self.bot[q].vals()[4:8], 0, 0), 0.8))
         yield from self.base_move(tx, ty, dr - 0.3, tw, 2.0)
         self.say_all('Pot is on the trivet.')
         yield from self.par(self.stow(p), self.stow(q))

@@ -239,7 +239,7 @@
           <geom class="hw" type="cylinder" pos="0 0 0.025" size="0.03 0.012" material="servo"/>
           <site name="hub_top" pos="0 0 0.037" size="0.005"/>
           <site name="hub_grip" pos="0 0 -0.30" size="0.005"/>
-          <body name="a_tentacle" pos="0.0700 0.0000 -0.0620" quat="0.7028 0.0776 -0.0776 -0.7028"><geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/>
+          <body name="a_tentacle" pos="0.0700 0.0000 -0.0620" quat="0.7028 0.0776 -0.0776 -0.7028"><geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/><geom class="hw" type="cylinder" pos="0 0 0.1350" size="0.037 0.1250" material="alu" rgba="0.6 0.62 0.65 0.35"/><body name="a_ext"><joint name="a_ext" type="slide" axis="0 0 -1" range="-0.25 0.05" damping="30" armature="0.3"/><inertial pos="0 0 0" mass="0.05" diaginertia="1e-5 1e-5 1e-5"/>
 <body name="a_link0" pos="0 0 0"><joint name="a_jx0" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="5.200" damping="0.06" armature="0.002"/><joint name="a_jy0" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="5.200" damping="0.06" armature="0.002"/><geom name="a_lg0" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0340" mass="0.0240" rgba="0.85 0.38 0.30 1"/>
 <body name="a_link1" pos="0.0000 0.0000 -0.0400"><joint name="a_jx1" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="5.000" damping="0.06" armature="0.002"/><joint name="a_jy1" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="5.000" damping="0.06" armature="0.002"/><geom name="a_lg1" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0328" mass="0.0230" rgba="0.85 0.38 0.30 1"/>
 <body name="a_link2" pos="0.0000 0.0000 -0.0400"><joint name="a_jx2" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="4.800" damping="0.06" armature="0.002"/><joint name="a_jy2" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="4.800" damping="0.06" armature="0.002"/><geom name="a_lg2" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0316" mass="0.0220" rgba="0.85 0.38 0.30 1"/>
@@ -280,7 +280,7 @@
 </body>
 </body>
 </body>
-</body><geom class="hw" type="box" pos="0.0225 0.0390 0.0120" euler="0 0 0.0000" size="0.021 0.021 0.019" material="servo"/><body name="b_tentacle" pos="-0.0350 0.0606 -0.0620" quat="0.9601 0.1060 0.0284 0.2573"><geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/>
+</body></body><geom class="hw" type="box" pos="0.0225 0.0390 0.0120" euler="0 0 0.0000" size="0.021 0.021 0.019" material="servo"/><body name="b_tentacle" pos="-0.0350 0.0606 -0.0620" quat="0.9601 0.1060 0.0284 0.2573"><geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/><geom class="hw" type="cylinder" pos="0 0 0.1350" size="0.037 0.1250" material="alu" rgba="0.6 0.62 0.65 0.35"/><body name="b_ext"><joint name="b_ext" type="slide" axis="0 0 -1" range="-0.25 0.05" damping="30" armature="0.3"/><inertial pos="0 0 0" mass="0.05" diaginertia="1e-5 1e-5 1e-5"/>
 <body name="b_link0" pos="0 0 0"><joint name="b_jx0" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="5.200" damping="0.06" armature="0.002"/><joint name="b_jy0" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="5.200" damping="0.06" armature="0.002"/><geom name="b_lg0" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0340" mass="0.0240" rgba="0.90 0.55 0.26 1"/>
 <body name="b_link1" pos="0.0000 0.0000 -0.0400"><joint name="b_jx1" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="5.000" damping="0.06" armature="0.002"/><joint name="b_jy1" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="5.000" damping="0.06" armature="0.002"/><geom name="b_lg1" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0328" mass="0.0230" rgba="0.90 0.55 0.26 1"/>
 <body name="b_link2" pos="0.0000 0.0000 -0.0400"><joint name="b_jx2" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="4.800" damping="0.06" armature="0.002"/><joint name="b_jy2" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="4.800" damping="0.06" armature="0.002"/><geom name="b_lg2" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0316" mass="0.0220" rgba="0.90 0.55 0.26 1"/>
@@ -321,7 +321,7 @@
 </body>
 </body>
 </body>
-</body><geom class="hw" type="box" pos="-0.0450 -0.0000 0.0120" euler="0 0 2.0944" size="0.021 0.021 0.019" material="servo"/><body name="c_tentacle" pos="-0.0350 -0.0606 -0.0620" quat="0.2573 0.0284 0.1060 0.9601"><geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/>
+</body></body><geom class="hw" type="box" pos="-0.0450 -0.0000 0.0120" euler="0 0 2.0944" size="0.021 0.021 0.019" material="servo"/><body name="c_tentacle" pos="-0.0350 -0.0606 -0.0620" quat="0.2573 0.0284 0.1060 0.9601"><geom class="hw" type="cylinder" pos="0 0 0.006" size="0.038 0.008" material="alu"/><geom class="hw" type="cylinder" pos="0 0 0.1350" size="0.037 0.1250" material="alu" rgba="0.6 0.62 0.65 0.35"/><body name="c_ext"><joint name="c_ext" type="slide" axis="0 0 -1" range="-0.25 0.05" damping="30" armature="0.3"/><inertial pos="0 0 0" mass="0.05" diaginertia="1e-5 1e-5 1e-5"/>
 <body name="c_link0" pos="0 0 0"><joint name="c_jx0" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="5.200" damping="0.06" armature="0.002"/><joint name="c_jy0" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="5.200" damping="0.06" armature="0.002"/><geom name="c_lg0" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0340" mass="0.0240" rgba="0.78 0.30 0.42 1"/>
 <body name="c_link1" pos="0.0000 0.0000 -0.0400"><joint name="c_jx1" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="5.000" damping="0.06" armature="0.002"/><joint name="c_jy1" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="5.000" damping="0.06" armature="0.002"/><geom name="c_lg1" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0328" mass="0.0230" rgba="0.78 0.30 0.42 1"/>
 <body name="c_link2" pos="0.0000 0.0000 -0.0400"><joint name="c_jx2" type="hinge" axis="1 0 0" range="-0.55 0.55" stiffness="4.800" damping="0.06" armature="0.002"/><joint name="c_jy2" type="hinge" axis="0 1 0" range="-0.55 0.55" stiffness="4.800" damping="0.06" armature="0.002"/><geom name="c_lg2" class="tentacle" fromto="0 0 0 0 0 -0.0400" size="0.0316" mass="0.0220" rgba="0.78 0.30 0.42 1"/>
@@ -362,7 +362,7 @@
 </body>
 </body>
 </body>
-</body><geom class="hw" type="box" pos="0.0225 -0.0390 0.0120" euler="0 0 4.1888" size="0.021 0.021 0.019" material="servo"/>
+</body></body><geom class="hw" type="box" pos="0.0225 -0.0390 0.0120" euler="0 0 4.1888" size="0.021 0.021 0.019" material="servo"/>
         </body>
       </body>
     </body>
@@ -395,7 +395,7 @@
     <fixed name="c_s3y"><joint joint="c_jy16" coef="1"/><joint joint="c_jy17" coef="1"/><joint joint="c_jy18" coef="1"/><joint joint="c_jy19" coef="1"/></fixed>
   </tendon>
   <contact>
-    <exclude body1="hub" body2="a_link0"/><exclude body1="hub" body2="a_link1"/><exclude body1="hub" body2="b_link0"/><exclude body1="hub" body2="b_link1"/><exclude body1="hub" body2="c_link0"/><exclude body1="hub" body2="c_link1"/>
+    <exclude body1="hub" body2="a_link0"/><exclude body1="hub" body2="a_link1"/><exclude body1="hub" body2="a_link2"/><exclude body1="hub" body2="a_link3"/><exclude body1="hub" body2="a_link4"/><exclude body1="hub" body2="a_link5"/><exclude body1="hub" body2="a_link6"/><exclude body1="hub" body2="a_link7"/><exclude body1="a_tentacle" body2="a_link0"/><exclude body1="a_tentacle" body2="a_link1"/><exclude body1="a_tentacle" body2="a_link2"/><exclude body1="a_tentacle" body2="a_link3"/><exclude body1="a_tentacle" body2="a_link4"/><exclude body1="a_tentacle" body2="a_link5"/><exclude body1="a_tentacle" body2="a_link6"/><exclude body1="a_tentacle" body2="a_link7"/><exclude body1="hub" body2="b_link0"/><exclude body1="hub" body2="b_link1"/><exclude body1="hub" body2="b_link2"/><exclude body1="hub" body2="b_link3"/><exclude body1="hub" body2="b_link4"/><exclude body1="hub" body2="b_link5"/><exclude body1="hub" body2="b_link6"/><exclude body1="hub" body2="b_link7"/><exclude body1="b_tentacle" body2="b_link0"/><exclude body1="b_tentacle" body2="b_link1"/><exclude body1="b_tentacle" body2="b_link2"/><exclude body1="b_tentacle" body2="b_link3"/><exclude body1="b_tentacle" body2="b_link4"/><exclude body1="b_tentacle" body2="b_link5"/><exclude body1="b_tentacle" body2="b_link6"/><exclude body1="b_tentacle" body2="b_link7"/><exclude body1="hub" body2="c_link0"/><exclude body1="hub" body2="c_link1"/><exclude body1="hub" body2="c_link2"/><exclude body1="hub" body2="c_link3"/><exclude body1="hub" body2="c_link4"/><exclude body1="hub" body2="c_link5"/><exclude body1="hub" body2="c_link6"/><exclude body1="hub" body2="c_link7"/><exclude body1="c_tentacle" body2="c_link0"/><exclude body1="c_tentacle" body2="c_link1"/><exclude body1="c_tentacle" body2="c_link2"/><exclude body1="c_tentacle" body2="c_link3"/><exclude body1="c_tentacle" body2="c_link4"/><exclude body1="c_tentacle" body2="c_link5"/><exclude body1="c_tentacle" body2="c_link6"/><exclude body1="c_tentacle" body2="c_link7"/>
   </contact>
   <actuator>
     <position name="a_gx" joint="gx" kp="9000" kv="900" ctrlrange="-1.3 1.3"/>
@@ -419,6 +419,7 @@
     <adhesion name="a_suck17" body="a_link17" ctrlrange="0 1" gain="4"/>
     <adhesion name="a_suck18" body="a_link18" ctrlrange="0 1" gain="4"/>
     <adhesion name="a_suck19" body="a_link19" ctrlrange="0 1" gain="4"/>
+    <position name="a_a_ext" joint="a_ext" kp="1500" kv="150" ctrlrange="-0.25 0.05"/>
     <position name="b_a_s0x" tendon="b_s0x" kp="60" kv="3.00" ctrlrange="-3.30 3.30" forcerange="-72.0 72.0"/>
     <position name="b_a_s0y" tendon="b_s0y" kp="60" kv="3.00" ctrlrange="-3.30 3.30" forcerange="-72.0 72.0"/>
     <position name="b_a_s1x" tendon="b_s1x" kp="40" kv="2.00" ctrlrange="-3.30 3.30" forcerange="-48.0 48.0"/>
@@ -435,6 +436,7 @@
     <adhesion name="b_suck17" body="b_link17" ctrlrange="0 1" gain="4"/>
     <adhesion name="b_suck18" body="b_link18" ctrlrange="0 1" gain="4"/>
     <adhesion name="b_suck19" body="b_link19" ctrlrange="0 1" gain="4"/>
+    <position name="b_a_ext" joint="b_ext" kp="1500" kv="150" ctrlrange="-0.25 0.05"/>
     <position name="c_a_s0x" tendon="c_s0x" kp="60" kv="3.00" ctrlrange="-3.30 3.30" forcerange="-72.0 72.0"/>
     <position name="c_a_s0y" tendon="c_s0y" kp="60" kv="3.00" ctrlrange="-3.30 3.30" forcerange="-72.0 72.0"/>
     <position name="c_a_s1x" tendon="c_s1x" kp="40" kv="2.00" ctrlrange="-3.30 3.30" forcerange="-48.0 48.0"/>
@@ -451,6 +453,7 @@
     <adhesion name="c_suck17" body="c_link17" ctrlrange="0 1" gain="4"/>
     <adhesion name="c_suck18" body="c_link18" ctrlrange="0 1" gain="4"/>
     <adhesion name="c_suck19" body="c_link19" ctrlrange="0 1" gain="4"/>
+    <position name="c_a_ext" joint="c_ext" kp="1500" kv="150" ctrlrange="-0.25 0.05"/>
   </actuator>
   <equality>
     <weld name="grip_a_lid" body1="a_link15" body2="lid" active="false" solref="0.01 1"/>
