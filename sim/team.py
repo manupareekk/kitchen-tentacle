@@ -53,7 +53,10 @@ class Team:
             for g in gens:
                 try: next(g); alive.append(g)
                 except StopIteration: pass
-                except GraspFailed as e: self.c.say(f'Gave up on the {e}.')
+                except GraspFailed:  # abort the whole step; the caller decides how to recover
+                    for h in gens:
+                        if h is not g: h.close()
+                    raise
             gens = alive
             if gens: yield
 
@@ -75,7 +78,22 @@ class Team:
         pre = self.task('lid_off') if name in ('salt', 'stir') and self.c.lid_on() else iter(())
         return self.seq(pre, self.par(*clear), self.arm[p].task(name))
 
+    REST = {'salt': lambda k: k.salt_home + [0, 0, 0.004], 'lid': lambda k: k.lid_rest}
+
     def routine(self):
+        try:
+            yield from self._routine()
+        except GraspFailed:
+            self.phase = 'putting things back'; self.c.say('Stopping the recipe and putting things back.')
+            for p, k in self.arm.items():
+                if k.held is None: continue
+                yield from self.par(*(self.park(q, pos or self.arm[q].home_pos) for q, pos in self.CLEAR[p].items()))
+                if k.held in self.REST: yield from k.carry(self.REST[k.held](k), dur=3.0, lift=0.08)
+                yield from k.release()
+            self.phase = 'done'
+            raise
+
+    def _routine(self):
         """Stove + lid (right) while salt is fetched (left); stir (middle); salt (left); stove off + lid (right)."""
         c, r, l = self.c, self.arm['r_'], self.arm['l_']
         self.phase = 'stove + lid | fetch salt'
