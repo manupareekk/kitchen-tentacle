@@ -3,3 +3,5 @@ numpy
 scipy
 pillow
 aiohttp
+imageio
+imageio-ffmpeg
