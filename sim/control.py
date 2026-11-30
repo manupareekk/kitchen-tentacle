@@ -45,12 +45,12 @@ def frame(x, z):
 
 
 class Tentacle:
-    def __init__(self, m, d):
-        self.m, self.d = m, d
-        jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
-        aid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, n)
-        self.site = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, 'wrist')
-        self.tip = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, 'tip')
+    def __init__(self, m, d, prefix=''):
+        self.m, self.d, self.prefix = m, d, prefix
+        jid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, prefix + n)
+        aid = lambda n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, prefix + n)
+        self.site = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, prefix + 'wrist')
+        self.tip = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, prefix + 'tip')
         self.cols, self.qadr = [], []
         for v in V[:4]:
             j = jid(v); self.cols.append([m.jnt_dofadr[j]]); self.qadr.append([m.jnt_qposadr[j]])
@@ -77,7 +77,6 @@ class Tentacle:
             self.hand_qy[k] = [m.jnt_qposadr[jid(f'jy{i}')] for i in range(a, b)]
         self.vref = self.vals()
         self.correct = True
-        d.ctrl[:] = 0
         for i, a in enumerate(self.act): d.ctrl[a] = self.vals()[i]
 
     # --- state -------------------------------------------------------------
@@ -154,26 +153,9 @@ class Tentacle:
         self.integ[:] = 0
 
 
-class Runner:
-    """Drives physics + control ticks; skills are generators that yield per tick."""
+class Motion:
+    """Motion primitives (generators yielding once per control tick) for self.bot."""
 
-    def __init__(self, m, d, on_frame=None):
-        self.m, self.d = m, d
-        self.bot = Tentacle(m, d)
-        self.substeps = int(round(CTRL_DT / m.opt.timestep))
-        self.on_frame = on_frame
-        self.hooks = []
-
-    def step(self):
-        self.bot.tick()
-        for h in self.hooks: h(self)
-        for _ in range(self.substeps): mujoco.mj_step(self.m, self.d)
-        if self.on_frame: self.on_frame(self)
-
-    def run(self, gen):
-        for _ in gen: self.step()
-
-    # --- motion primitives (generators) -----------------------------------
     def move(self, pos, R=None, dur=2.0, mode=None):
         b = self.bot
         if b.tp is None: b.tp, b.tR = b.wrist()
@@ -210,3 +192,32 @@ class Runner:
             p, _ = self.bot.wrist()
             if np.linalg.norm(p - self.bot.tp) < tol: return
             yield
+
+
+class Arm(Motion):
+    """Motion primitives bound to one arm of a multi-arm Runner."""
+
+    def __init__(self, runner, bot):
+        self.runner, self.bot, self.m, self.d = runner, bot, runner.m, runner.d
+
+
+class Runner(Motion):
+    """Drives physics + control ticks for every arm; skills are generators that yield per tick."""
+
+    def __init__(self, m, d, on_frame=None, prefixes=('',)):
+        self.m, self.d = m, d
+        self.bots = [Tentacle(m, d, p) for p in prefixes]
+        self.bot = self.bots[0]
+        self.arms = {p: Arm(self, b) for p, b in zip(prefixes, self.bots)}
+        self.substeps = int(round(CTRL_DT / m.opt.timestep))
+        self.on_frame = on_frame
+        self.hooks = []
+
+    def step(self):
+        for b in self.bots: b.tick()
+        for h in self.hooks: h(self)
+        for _ in range(self.substeps): mujoco.mj_step(self.m, self.d)
+        if self.on_frame: self.on_frame(self)
+
+    def run(self, gen):
+        for _ in gen: self.step()

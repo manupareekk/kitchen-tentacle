@@ -51,19 +51,27 @@ function geomMesh(g) {
     default: return null;
   }
   const m = new THREE.Mesh(geo, mat(g.rgba, g.name || ''));
-  m.position.set(...g.pos); m.quaternion.copy(mq(g.quat)); m.castShadow = true; m.receiveShadow = true;
+  m.userData.name = g.name || ''; m.position.set(...g.pos); m.quaternion.copy(mq(g.quat)); m.castShadow = true; m.receiveShadow = true;
   return m;
 }
 function build(s) {
   pot = s.pot;
+  if (s.room) { const b = document.createElement('button'); b.textContent = 'make soup, all three arms'; b.onclick = () => send({ cmd: b.textContent }); $('chips').prepend(b); }
   bodies = s.bodies.map(() => { const o = new THREE.Group(); scene.add(o); return o; });
   if (!qs.has('onlysplat')) for (const g of s.geoms) { const m = geomMesh(g); if (m) bodies[g.body].add(m); }
-  if (!qs.has('nosplat')) {
+  if (s.room) $('title').innerHTML = 'kitchen-tentacle<small>three octopus arms on ceiling rails · MuJoCo full-room sim</small>';
+  if (s.room) for (const b of bodies) b.traverse((o) => { if (/^(wall|room_|upper|fridge|window|back_)/.test(o.userData.name || '')) o.castShadow = false; });
+  if (s.room && !qs.get('cam')) {
+    camera.position.set(2.0, -2.1, 1.75); controls.target.set(-0.05, 0.3, 1.5); controls.update();
+    sun.position.set(0.6, -0.8, 2.38); Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: 0.05, far: 3 });
+    sun.shadow.camera.updateProjectionMatrix(); sun.intensity = 1.0;
+  }
+  if (!qs.has('nosplat') && s.splat) {
     const splat = new SplatMesh({ url: qs.get('splat') || s.splat }); scene.add(splat);
   }
   // contact shadow catcher on the countertop
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShadowMaterial({ opacity: 0.35 }));
-  sh.position.set(0.1, 0.15, 0.911); sh.receiveShadow = true; if (!qs.has('onlysplat')) scene.add(sh);
+  sh.position.set(0.1, 0.15, 0.911); sh.receiveShadow = true; if (!qs.has('onlysplat') && !s.room) scene.add(sh);
   built = true; $('status').remove();
 }
 
@@ -114,13 +122,13 @@ function addMsg(m) {
   while (log.children.length > (VIDEO ? 4 : 40)) log.firstChild.remove();
   log.scrollTop = log.scrollHeight;
 }
-const NAMES = { stove_on: 'turning burner on', stove_off: 'turning burner off', lid_off: 'lid off', lid_on: 'lid on', stir: 'stirring', salt: 'salting', home: 'parking' };
+const NAMES = { stove_on: 'turning burner on', stove_off: 'turning burner off', lid_off: 'lid off', lid_on: 'lid on', stir: 'stirring', salt: 'salting', home: 'parking', team: 'three-arm soup' };
 function hud(st) {
   $('h-stove').textContent = st.stove ? 'on' : 'off'; $('h-stove').style.color = st.stove ? '#ff8a5c' : '';
   $('h-temp').textContent = `${Math.round(st.temp)}°C${st.boiling ? ' boiling' : ''}`;
   $('therm').firstChild.style.width = `${Math.min(100, (st.temp - 20) / 0.84)}%`;
   $('h-lid').textContent = st.lid ? 'on' : 'off';
-  $('h-task').textContent = st.task ? NAMES[st.task] + (st.queue.length ? ` (+${st.queue.length})` : '') : 'idle';
+  $('h-task').textContent = st.task ? (NAMES[st.task] || st.task) + (st.queue.length ? ` (+${st.queue.length})` : '') : 'idle';
   if (document.activeElement !== $('auto')) $('auto').checked = st.autonomy;
 }
 const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);

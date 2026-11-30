@@ -5,6 +5,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ap = argparse.ArgumentParser(); ap.add_argument('dir'); ap.add_argument('out'); ap.add_argument('--fps', type=int, default=30)
 ap.add_argument('--speed', default='')
+ap.add_argument('--title', default='Octopus arm on a ceiling rail'); ap.add_argument('--sub', default='MuJoCo physics in a Gaussian-splat kitchen')
 a = ap.parse_args()
 F = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'; FB = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 f_title, f_sub, f_hud, f_hudb, f_msg = ImageFont.truetype(FB, 52), ImageFont.truetype(F, 30), ImageFont.truetype(F, 34), ImageFont.truetype(FB, 34), ImageFont.truetype(F, 38)
@@ -12,7 +13,8 @@ meta = [json.loads(l) for l in open(os.path.join(a.dir, 'frames.jsonl'))]
 msgs = json.load(open(os.path.join(a.dir, 'msgs.json')))
 COL = {'you': (255, 255, 255), 'brain': (159, 211, 160), 'bot': (255, 200, 154)}
 NAMES = {'stove_on': 'turning burner on', 'stove_off': 'turning burner off', 'lid_off': 'lid off', 'lid_on': 'lid on',
-         'stir': 'stirring', 'salt': 'salting', 'home': 'parking'}
+         'stir': 'stirring', 'salt': 'salting', 'home': 'parking', 'stove + lid | fetch salt': 'stove, lid, salt',
+         'stove off': 'burner off', 'park': 'parking'}
 
 def wrap(d, text, font, w):
     out, line = [], ''
@@ -30,14 +32,14 @@ for m in meta:
     ov = Image.new('RGBA', im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
     # top gradient for legibility
     for y in range(360): d.line([(0, y), (W, y)], fill=(0, 0, 0, int(150 * (1 - y / 360))))
-    d.text((40, 48), 'Octopus arm on a ceiling rail', font=f_title, fill='white')
-    d.text((40, 114), 'MuJoCo physics in a Gaussian-splat kitchen', font=f_sub, fill=(220, 220, 220))
+    d.text((40, 48), a.title, font=f_title, fill='white')
+    d.text((40, 114), a.sub, font=f_sub, fill=(220, 220, 220))
     s = m['state']; x0, y0 = W - 400, 170
     rr(d, (x0, y0, W - 36, y0 + 250), 22, (15, 15, 15, 190))
     rows = [('Burner', 'on' if s['stove'] else 'off', (255, 138, 92) if s['stove'] else 'white'),
             ('Pot', f"{round(s['temp'])}°C" + (' boil' if s['boiling'] else ''), (255, 120, 90) if s['boiling'] else 'white'),
             ('Lid', 'on' if s['lid'] else 'off', 'white'),
-            ('Arm', NAMES.get(s['task'], 'idle') if s['task'] else 'idle', 'white')]
+            ('Arm', NAMES.get(s['task'], s['task']) if s['task'] else 'idle', 'white')]
     for k, (lab, val, c) in enumerate(rows):
         yy = y0 + 22 + k * 56
         d.text((x0 + 24, yy), lab, font=f_hud, fill=(200, 200, 200)); d.text((W - 60 - d.textlength(val, font=f_hudb), yy), val, font=f_hudb, fill=c)

@@ -8,18 +8,24 @@ from control import CTRL_DT
 
 
 class Sim:
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.m = mujoco.MjModel.from_xml_path(model.write())
+    def __init__(self, room=False):
+        """room=True: three arms in the full synthetic room (sim/team.py) instead of one arm over the splat counter."""
+        self.lock = threading.Lock(); self.room = room
+        self.m = mujoco.MjModel.from_xml_path(model.write(room=room))
         self.reset()
         self.speed = 1.0; self.paused = False; self.lockstep = False; self.pending = 0
 
     def reset(self):
         if getattr(self, 'gen', None) is not None: self.gen.close()  # runs task cleanup (e.g. restores collisions)
-        self.d = mujoco.MjData(self.m); mujoco.mj_forward(self.m, self.d)
         self.log = []
-        self.k = Kitchen(self.m, self.d, log=lambda s: None)
-        self.k.say = self._say
+        if self.room:
+            from team import Team, ARMS
+            self.team = Team(log=lambda s: None, m=self.m); self.d = self.team.d; self.k = self.team.c; self.k.autonomy = True
+            for p, a in self.team.arm.items(): a.say = lambda msg, n=ARMS[p]: self._say(f'{n}: {msg}')
+        else:
+            self.d = mujoco.MjData(self.m); mujoco.mj_forward(self.m, self.d)
+            self.k = Kitchen(self.m, self.d, log=lambda s: None)
+            self.k.say = self._say
         self.gen = None; self.task = None; self.nlog = 0
         self.salt_t = []
 
@@ -35,14 +41,17 @@ class Sim:
             if t == 'lid_on': lid = True
             if t == 'stove_on': stove = True
             if t == 'stove_off': stove = False
-        plan, reply = brain.parse(text, lid_on=lid, stove_on=stove)
+        if self.room and any(w in text.lower() for w in ('all three', 'all arms', 'team', 'together')):
+            plan, reply = ['team'], 'OK: right arm burner + lid, left arm salt, middle arm stirs.'
+        else:
+            plan, reply = brain.parse(text, lid_on=lid, stove_on=stove)
         k.queue += plan
         self.log.append({'t': round(self.d.time, 1), 'who': 'brain', 'text': reply})
 
     def tick(self):
         k = self.k
         if self.gen is None and k.queue:
-            self.task = k.queue.pop(0); self.gen = k.task(self.task)
+            self.task = k.queue.pop(0); self.gen = (self.team.task if self.room else k.task)(self.task)
         if self.gen is not None:
             try: next(self.gen)
             except StopIteration: self.gen = None; self.task = None
@@ -76,7 +85,8 @@ class Sim:
                           'body': int(m.geom_bodyid[g]), 'pos': m.geom_pos[g].round(5).tolist(), 'quat': m.geom_quat[g].round(5).tolist()})
         bodies = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in range(m.nbody)]
         k = self.k
-        return {'type': 'scene', 'geoms': geoms, 'bodies': bodies, 'pot': k.pot.tolist(), 'splat': '/assets/splat/counter_aligned.splat',
+        return {'type': 'scene', 'geoms': geoms, 'bodies': bodies, 'pot': k.pot.tolist(), 'room': self.room,
+                'splat': None if self.room else '/assets/splat/counter_aligned.splat',
                 'tasks': list(brain.B['describe'].keys()), 'button': self.d.site_xpos[k.button].tolist()}
 
     def frame(self):
