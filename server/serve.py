@@ -58,7 +58,7 @@ def main(port=int(os.environ.get('PORT', 8765))):
     if os.path.isdir(dist):
         app.router.add_get('/', lambda r: web.FileResponse(os.path.join(dist, 'index.html')))
         app.router.add_static('/', dist)
-    web.run_app(app, port=port)
+    web.run_app(app, host=os.environ.get('HOST', '127.0.0.1'), port=port)
 
 
 if __name__ == '__main__':
