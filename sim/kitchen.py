@@ -75,7 +75,8 @@ class Kitchen:
     # --- world tick: heat model, lid rattle, autonomy ------------------------
     def tick(self):
         dt = CTRL_DT
-        if self.stove_on: self.temp = min(104.0, self.temp + 4.0 * dt)
+        on_burner = np.linalg.norm(self.bpos('pot')[:2] - WORLD['stove']['pos']) < 0.08  # the hub can carry it off
+        if self.stove_on and on_burner: self.temp = min(104.0, self.temp + 4.0 * dt)
         else: self.temp = max(20.0, self.temp - 0.6 * dt)
         lid = self.body('lid')
         self.d.xfrc_applied[lid] = 0
