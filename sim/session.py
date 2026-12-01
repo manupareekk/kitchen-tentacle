@@ -59,9 +59,9 @@ class Sim:
             for c in brain.split(text):
                 if re.search(JAR_RE, c) and re.search(OPEN_RE, c): plan.append('open_jar'); said.append('arms A and C hold the jar, arm B unscrews the cap')
                 elif re.search(JAR_RE, c): plan.append('jar'); said.append('all three arms carry the flour jar')
-                elif re.search(POT_RE, c): plan.append('pot'); said.append('arm A takes the lid off, arms B and C carry the pot to the trivet'); lid = False
+                elif re.search(POT_RE, c) and not re.search(r'\blid\b', c): plan.append('pot'); said.append('arm A takes the lid off, arms B and C carry the pot to the trivet'); lid = False
                 else:
-                    p, r = brain.parse(c, lid_on=lid, stove_on=stove)
+                    p, r = brain.parse(c, lid_on=lid, stove_on=stove, auto_lid=False)
                     for t in p:
                         if t in ('lid_off', 'lid_on'): lid = t == 'lid_on'
                         if t in ('stove_on', 'stove_off'): stove = t == 'stove_on'
@@ -73,7 +73,7 @@ class Sim:
         elif self.room and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
             plan, reply = ['team'], 'OK: right arm burner + lid, left arm salt, middle arm stirs.'
         else:
-            plan, reply = brain.parse(text, lid_on=lid, stove_on=stove)
+            plan, reply = brain.parse(text, lid_on=lid, stove_on=stove, auto_lid=not self.hub)
         k.queue += plan
         self.log.append({'t': round(self.d.time, 1), 'who': 'brain', 'text': reply})
 
