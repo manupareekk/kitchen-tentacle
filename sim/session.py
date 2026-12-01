@@ -59,6 +59,7 @@ class Sim:
         if self.hub and (re.search(JAR_RE, text.lower()) or re.search(POT_RE, text.lower())):
             plan, said = [], []  # jar / pot clauses go to the whole hub, the rest through the brain, in the order given
             for c in brain.split(text):
+                c = re.split(r'\bso( that)? (i|we|you) can\b|\bin order to\b', c)[0]  # a stated purpose is not a task
                 if re.search(JAR_RE, c) and re.search(OPEN_RE, c): plan.append('open_jar'); said.append('arms A and C hold the jar, arm B unscrews the cap')
                 elif re.search(JAR_RE, c): plan.append('jar'); said.append('all three arms carry the flour jar')
                 elif re.search(POT_RE, c) and (not re.search(r'\blid\b', c) or re.search(POT_OBJ_RE, c)): plan.append('pot'); said.append('arm A takes the lid off, arms B and C carry the pot to the trivet'); lid = False
