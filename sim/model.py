@@ -146,7 +146,7 @@ def arm(p='', x0=0.0, xr=(-0.9, 0.9), rgba=None, room=False):
 
 HUB_ARMS = [('a_', 0.0, '0.85 0.38 0.30 1'), ('b_', 2.0944, '0.90 0.55 0.26 1'), ('c_', 4.1888, '0.78 0.30 0.42 1')]
 HUB_R, HUB_SPLAY = 0.07, 0.22
-EXT_RETRACT, EXT_OUT = 0.25, 0.05  # per-arm spool: pull the arm up into its sleeve, or pay out a little
+EXT_RETRACT, EXT_OUT = 0.20, 0.20  # per-arm spool: pull the arm up into its sleeve, or pay out a little
 
 
 def quat_zx(az, ax):

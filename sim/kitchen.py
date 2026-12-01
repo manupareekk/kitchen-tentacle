@@ -40,8 +40,6 @@ class Kitchen:
             self.r = world.r.arms[prefix]
         cz = WORLD['counter_z']; self.cz = cz
         self.top = cz + 2 * WORLD['stove']['half'][2]
-        self.pot = np.array([*WORLD['stove']['pos'], self.top])
-        self.lid_home = np.array([*self.pot[:2], self.top + POT_H + 0.003])
         self.lid_rest = np.array([*WORLD['lid_rest'], cz + 0.016 + 0.013 + 0.002])
         self.salt_home = np.array([*WORLD['salt']['pos'], cz + SALT_H / 2 + 0.002])
         self.crock = np.array([*WORLD['crock']['pos'], cz])
@@ -53,6 +51,8 @@ class Kitchen:
         self.hand_bodies = {self.body(f'{prefix}link{i}') for i in range(20)}
         self.home_pos = [-0.2, 0.5, 1.55]
 
+    pot = property(lambda s: s.bpos('pot'))  # pot body origin = centre of its base (the hub scene's pot can move)
+    lid_home = property(lambda s: s.bpos('pot') + [0, 0, POT_H + 0.003])
     stove_on = property(lambda s: s.world._stove, lambda s, v: setattr(s.world, '_stove', v))
     temp = property(lambda s: s.world._temp, lambda s, v: setattr(s.world, '_temp', v))
 
