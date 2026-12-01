@@ -9,8 +9,7 @@ from control import CTRL_DT
 
 JAR_RE = r'\b(jar|flour|canister)\b'
 OPEN_RE = r'\b(open|unscrew|uncap)\b'
-POT_OBJ_RE = r'\b(carry|move|take|lift|transfer)\s+((the|this|that|my|our|your)\s+)?pot\b(?!\s+lid)'  # the pot itself is what gets moved
-POT_RE = r'\bpot\b.*\b(off the (burner|stove|heat|hob)|trivet|carry|move)\b|\b(carry|move)\b.*\bpot\b'
+POT_RE = r'\b(carry|move|take|lift|transfer)\s+((the|this|that|my|our|your)\s+)?pot\b(?!\s+lid)'  # the pot itself is what gets moved
 
 
 class Sim:
@@ -62,7 +61,7 @@ class Sim:
                 c = re.split(r'\bso( that)? (i|we|you) can\b|\bin order to\b', c)[0]  # a stated purpose is not a task
                 if re.search(JAR_RE, c) and re.search(OPEN_RE, c): plan.append('open_jar'); said.append('arms A and C hold the jar, arm B unscrews the cap')
                 elif re.search(JAR_RE, c): plan.append('jar'); said.append('all three arms carry the flour jar')
-                elif re.search(POT_RE, c) and (not re.search(r'\blid\b', c) or re.search(POT_OBJ_RE, c)): plan.append('pot'); said.append('arm A takes the lid off, arms B and C carry the pot to the trivet'); lid = False
+                elif re.search(POT_RE, c): plan.append('pot'); said.append('arm A takes the lid off, arms B and C carry the pot to the trivet'); lid = False
                 else:
                     p, r = brain.parse(c, lid_on=lid, stove_on=stove, auto_lid=False)
                     for t in p:
