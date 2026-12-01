@@ -38,7 +38,9 @@ def main(out, nmax=None):
             if n % STEP == 0 and frame(): break
             if n % (STEP * 300) == 0: print('frame', st['i'], round(d.time, 1), T.phase, flush=True)
         else:
-            for _ in range(45): T.R.step(); T.R.step(); frame()
+            for _ in range(45):
+                T.R.step(); T.R.step()
+                if frame(): break
     save(); print('frames', st['i'], 'geoms', len(vis))
 
 
