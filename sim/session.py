@@ -9,6 +9,7 @@ from control import CTRL_DT
 
 JAR_RE = r'\b(jar|flour|canister)\b'
 OPEN_RE = r'\b(open|unscrew|uncap)\b'
+LID_MOVE_RE = r'\b(carry|move|take|lift|put)\s+(the\s+)?lid\b'  # the lid is the thing being moved
 POT_RE = r'\bpot\b.*\b(off the (burner|stove)|trivet|carry|move)\b|\b(carry|move)\b.*\bpot\b'
 
 
@@ -47,6 +48,7 @@ class Sim:
         k = self.k
         self.log.append({'t': round(self.d.time, 1), 'who': 'you', 'text': text})
         lid = k.lid_on(); stove = k.stove_on
+        if self.hub and self.task in ('stir', 'salt') and self.team.arm['a_'].held == 'lid': lid = True  # A puts it back after
         for t in ([self.task] if self.task else []) + k.queue:  # plan from the state after queued work
             if t == 'lid_off': lid = False
             if t == 'lid_on': lid = True
@@ -59,7 +61,7 @@ class Sim:
             for c in brain.split(text):
                 if re.search(JAR_RE, c) and re.search(OPEN_RE, c): plan.append('open_jar'); said.append('arms A and C hold the jar, arm B unscrews the cap')
                 elif re.search(JAR_RE, c): plan.append('jar'); said.append('all three arms carry the flour jar')
-                elif re.search(POT_RE, c) and not re.search(r'\blid\b', c): plan.append('pot'); said.append('arm A takes the lid off, arms B and C carry the pot to the trivet'); lid = False
+                elif re.search(POT_RE, c) and not re.search(LID_MOVE_RE, c): plan.append('pot'); said.append('arm A takes the lid off, arms B and C carry the pot to the trivet'); lid = False
                 else:
                     p, r = brain.parse(c, lid_on=lid, stove_on=stove, auto_lid=False)
                     for t in p:
