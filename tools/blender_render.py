@@ -13,7 +13,7 @@ src, out = a[0], a[1]
 opt = lambda k, v: type(v)(a[a.index(k) + 1]) if k in a else v
 f0, f1, fs = (int(x) for x in opt('--frames', '0:-1:1').split(':'))
 scale, samples = opt('--scale', 0.5), opt('--samples', 48)
-D = np.load(src, allow_pickle=False); SHOTS = json.loads(str(D['shots']))
+D = dict(np.load(src, allow_pickle=False))  # decompress once, not per frame access; SHOTS = json.loads(str(D['shots']))
 os.makedirs(out, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
