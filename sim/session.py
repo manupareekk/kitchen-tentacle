@@ -9,7 +9,7 @@ from control import CTRL_DT
 
 JAR_RE = r'\b(jar|flour|canister)\b'
 OPEN_RE = r'\b(open|unscrew|uncap)\b'
-POT_RE = r'\b(carry|move|take|lift|transfer)\s+((the|this|that|my|our|your)\s+)?pot\b(?!\s+lid)'  # the pot itself is what gets moved
+POT_RE = r"\b(carry|move|take|lift|transfer|get|bring)\s+(?:(?!(lid|off|on|from)\b)\w+\s+){0,3}?pot\b(?!(['’]s)?\s+lid)"  # the pot itself is what gets moved
 
 
 class Sim:
