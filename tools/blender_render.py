@@ -21,7 +21,7 @@ sc = bpy.context.scene
 sc.render.engine = 'CYCLES'; sc.cycles.samples = samples
 if '--gpu' in a:
     pr = bpy.context.preferences.addons['cycles'].preferences
-    for kind in ('CUDA', 'OPTIX'):  # CUDA ships prebuilt kernels; OptiX compiles on first use
+    for kind in ('CUDA', 'OPTIX', 'HIP', 'METAL', 'ONEAPI'):  # CUDA ships prebuilt kernels; OptiX compiles on first use
         try:
             pr.compute_device_type = kind; pr.get_devices(); break
         except TypeError: pass
