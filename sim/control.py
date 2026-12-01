@@ -12,8 +12,12 @@ from model import SECTIONS, SUCKER_LINKS
 
 V = ['gx', 'gy', 'drop', 'twist', 's0x', 's0y', 's1x', 's1y']
 WEIGHT = np.array([1.0, 1.0, 1.0, 0.6, 0.35, 0.35, 0.5, 0.5])
+INTEG_LIM = np.array([0.1, 0.1, 0.2, 0.1, 0.6, 0.6, 0.6, 0.6])  # sag lives in the soft sections; a wound-up gantry whips the arm
+EASE_STEP = np.array([0.008, 0.008, 0.008, 0.02, 0.03, 0.03, 0.03, 0.03])  # per tick while easing into the lead
+LOCAL_MASK = np.array([0, 0, 0, 0, 1, 1, 1, 1.0])
 POSTURE = np.array([0, 0, 0, 0, 0.06, 0.06, 0.03, 0.03])
 CTRL_DT = 0.02
+EXT = {'w': [0.5], 'post': [0.05], 'ilim': [0.08], 'ease': [0.006], 'mask': [1.0]}  # the per-arm extend axis (m)
 
 
 def quat_from_mat(R):
@@ -62,12 +66,18 @@ class Tentacle:
                 js = [jid(f'j{ax}{i}') for i in range(a, b)]
                 self.cols.append([m.jnt_dofadr[j] for j in js]); self.qadr.append([m.jnt_qposadr[j] for j in js])
         self.act = [aid('a_' + v) for v in V]
+        ext = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, prefix + 'ext')
+        if ext >= 0:  # hub arm with its own extend/retract spool: a 9th IK variable
+            self.cols.append([m.jnt_dofadr[ext]]); self.qadr.append([m.jnt_qposadr[ext]]); self.act.append(aid('a_ext'))
+        self.n = n = len(self.act); x = [EXT[k] for k in ('w', 'post', 'ilim', 'ease', 'mask')] if ext >= 0 else [()] * 5
+        self.w0, self.post, self.ilim, self.estep, self.mask = (np.array([*a, *b], float) for a, b in
+                                                                zip((WEIGHT, POSTURE, INTEG_LIM, EASE_STEP, LOCAL_MASK), x))
         assert min(self.act) >= 0, f'missing actuator for tentacle {prefix!r}'
         self.hand_act = [aid(f'a_s{k}{ax}') for k in (2, 3) for ax in 'xy']
         self.suck_act = [aid(f'suck{i}') for i in SUCKER_LINKS]
         self.lo = np.array([m.actuator_ctrlrange[a][0] for a in self.act])
         self.hi = np.array([m.actuator_ctrlrange[a][1] for a in self.act])
-        self.integ = np.zeros(len(V))
+        self.integ = np.zeros(n)
         self.hand = np.zeros(2); self.hand_goal = np.zeros(2); self.hand_rate = 3.0
         self.suck = 0.0
         self.tp = None; self.tR = None; self.mode = 'full'
@@ -79,7 +89,8 @@ class Tentacle:
             self.hand_q[k] = [m.jnt_qposadr[jid(f'jx{i}')] for i in range(a, b)]
             self.hand_qy[k] = [m.jnt_qposadr[jid(f'jy{i}')] for i in range(a, b)]
         self.vref = self.vals()
-        self.correct = True; self.lead = True
+        self.correct = True; self.lead = True; self.local = False  # local: follower IK on its own sections, base frozen
+        self.w = self.w0.copy(); self.ease = 0; self.bias = np.zeros(3)  # bias: measured sag, added to the IK target
         for i, a in enumerate(self.act): d.ctrl[a] = self.vals()[i]
 
     # --- state -------------------------------------------------------------
@@ -105,7 +116,7 @@ class Tentacle:
         mujoco.mj_kinematics(self.m, self.dref); mujoco.mj_comPos(self.m, self.dref)
 
     def ik(self, data, p, R, iters=3):
-        m = self.m
+        m = self.m; v0 = self.vref.copy()
         for _ in range(iters):
             self.set_ref(self.vref)
             sp = data.site_xpos[self.site]; sR = data.site_xmat[self.site].reshape(3, 3)
@@ -117,29 +128,43 @@ class Tentacle:
             else:
                 er = np.zeros(3)
             mujoco.mj_jacSite(m, data, self.jacp, self.jacr, self.site)
-            J = np.zeros((6, len(V)))
+            J = np.zeros((6, self.n))
             for i, cs in enumerate(self.cols):
                 J[:3, i] = self.jacp[:, cs].sum(1) / len(cs)
                 J[3:, i] = self.jacr[:, cs].sum(1) / len(cs)
             ow = 0.0 if self.mode == 'none' else 0.4
             e = np.concatenate([ep, np.clip(er, -0.3, 0.3) * ow]); J[3:] *= ow
-            Jw = J * WEIGHT
-            A = np.vstack([Jw, np.diag(POSTURE)])
-            b = np.concatenate([e, -POSTURE * self.vref])
-            dx = np.linalg.solve(A.T @ A + 0.01 ** 2 * np.eye(len(V)), A.T @ b)
-            self.vref = np.clip(self.vref + dx * WEIGHT, self.lo, self.hi)
+            W = self.weights()
+            Jw = J * W
+            P = self.post if self.lead else 0.2 * self.post  # without the gantry the sections must bend harder to reach
+            A = np.vstack([Jw, np.diag(P)])
+            b = np.concatenate([e, -P * self.vref])
+            dx = np.linalg.solve(A.T @ A + 0.01 ** 2 * np.eye(self.n), A.T @ b)
+            self.vref = np.clip(self.vref + dx * W, self.lo, self.hi)
+        if self.ease > 0:  # just took the gantry from a bent, locally-solved shape: blend in, don't snap
+            self.ease -= 1; self.vref = v0 + np.clip(self.vref - v0, -self.estep, self.estep)
+
+    def weights(self):
+        return self.w if self.lead else self.w * self.mask
 
     def take_lead(self):
         """This arm's IK now drives the shared gantry; start from where everything is."""
-        self.lead = True; self.vref = self.vals(); self.integ[:] = 0; self.tp, self.tR = self.wrist()
+        self.lead = True; self.vref = self.vals(); self.integ[:] = 0; self.tp, self.tR = self.wrist(); self.bias[:] = 0; self.correct = True
+        if self.local: self.ease = int(1.5 / CTRL_DT)
+        self.local = False
+
+    def go_local(self):
+        """Follower that tracks its own wrist target with its sections while another arm (or nobody) drives the gantry."""
+        self.lead = False; self.local = True; self.vref = self.vals(); self.integ[:] = 0; self.tp, self.tR = self.wrist()
 
     def tick(self):
         d = self.d
-        if not self.lead:  # a follower on a shared hub: sections hold their last command, only the hand moves
+        if not self.lead and not self.local:  # a follower on a shared hub: sections hold their last command, only the hand moves
             return self._hand_tick()
+        if not self.lead: self.vref[:4] = self.vals()[:4]  # the gantry belongs to the leader
         if self.tp is None:
             self.tp, self.tR = self.wrist()
-        self.ik(self.dref, self.tp, self.tR)
+        self.ik(self.dref, self.tp + self.bias, self.tR)
         # slow integral correction for gravity sag / contact, from the real wrist error
         p, R = self.wrist()
         self.set_ref(self.vref)
@@ -147,11 +172,13 @@ class Tentacle:
         err = (self.tp - p)
         if np.linalg.norm(sp - self.tp) < 0.03 and self.correct:
             mujoco.mj_jacSite(self.m, self.dref, self.jacp, None, self.site)
-            J = np.stack([self.jacp[:, cs].sum(1) / len(cs) for cs in self.cols], 1) * WEIGHT
-            dv = WEIGHT * (J.T @ np.linalg.solve(J @ J.T + 0.02 ** 2 * np.eye(3), np.clip(err, -0.03, 0.03)))
-            self.integ = np.clip(self.integ + 0.15 * dv, -0.6, 0.6)
+            W = self.weights()
+            J = np.stack([self.jacp[:, cs].sum(1) / len(cs) for cs in self.cols], 1) * W
+            dv = W * (J.T @ np.linalg.solve(J @ J.T + 0.02 ** 2 * np.eye(3), np.clip(err, -0.03, 0.03)))
+            self.integ = np.clip(self.integ + 0.15 * dv, -self.ilim, self.ilim)
         cmd = np.clip(self.vref + self.integ, self.lo, self.hi)
-        for i, a in enumerate(self.act): d.ctrl[a] = cmd[i]
+        for i, a in enumerate(self.act):
+            if self.lead or i >= 4: d.ctrl[a] = cmd[i]
         self._hand_tick()
 
     def _hand_tick(self):

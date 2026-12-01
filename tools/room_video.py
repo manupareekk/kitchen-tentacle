@@ -1,5 +1,5 @@
 """Render the three-arm room video: sim/team.py's routine in the full synthetic room (no splat).
-With --hub: sim/hub.py's one-gantry, three-tentacle hub doing the soup routine, then the flour jar.
+With --hub: sim/hub.py's one-gantry, three-tentacle hub doing its combined routine (arms working at once).
 
     MUJOCO_GL=egl python tools/room_video.py /tmp/roomvid [--hub]
     python tools/compose.py /tmp/roomvid room.mp4 --speed 2.4x --title "Three octopus arms, one ceiling" --sub "..."
@@ -15,7 +15,7 @@ from hub import Hub
 
 SHOTS = {'rails': ((-1.6, -1.75, 1.05), (0.25, 0.35, 2.05), 70), 'wide': ((1.85, -2.05, 1.62), (-0.05, 0.3, 1.55), 74),
          'close': ((0.78, -0.78, 1.72), (0.12, 0.24, 1.25), 56)}
-CLOSE = {'stir', 'salt', 'jar', 'lid_off', 'lid_on'}
+CLOSE = {'stir', 'salt', 'stir + salt', 'lid_off', 'lid_on'}
 
 
 def main(out, hub=False):
@@ -24,7 +24,7 @@ def main(out, hub=False):
     m.vis.global_.offwidth, m.vis.global_.offheight = W, H
     ren = mujoco.Renderer(m, H, W)
     T.msgs += [{'t': 0, 'who': 'you', 'text': 'make soup, all three arms'},
-               {'t': 0, 'who': 'brain', 'text': 'OK: arm A burner + lid, arm B stirs, arm C salts.' if hub else
+               {'t': 0, 'who': 'brain', 'text': 'OK: A holds the lid while B stirs and C salts, lid to the rest, A + C hold the jar while B unscrews it, B + C carry the pot.' if hub else
                 'OK: right arm burner + lid, left arm salt, middle arm stirs.'}]
     salt_site = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, 'salt_cap')
     steam, salt = [], []; rng = np.random.default_rng(0); seen = 0
@@ -68,10 +68,6 @@ def main(out, hub=False):
     n = 0
     def story():
         yield from T.routine()
-        if hub:
-            T.msgs += [{'t': d.time, 'who': 'you', 'text': 'move the flour jar to the front'},
-                       {'t': d.time, 'who': 'brain', 'text': 'OK: all three arms wrap the jar, the hub carries it.'}]
-            yield from T.jar()
     for _ in story():
         T.R.step(); n += 1
         if n % STEP == 0: frame()

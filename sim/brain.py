@@ -32,13 +32,14 @@ def clause_tasks(c):
     return out
 
 
-def parse(text, lid_on=True, stove_on=False):
-    """Returns (tasks, reply). Inserts lid_off before stir/salt when the pot is covered."""
+def parse(text, lid_on=True, stove_on=False, auto_lid=True):
+    """Returns (tasks, reply). Inserts lid_off before stir/salt when the pot is covered, unless auto_lid=False (the
+    hub holds the lid up itself while it stirs or salts)."""
     tasks = []
     for c in split(text): tasks += clause_tasks(c)
     plan, lid = [], lid_on
     for t in tasks:
-        if t in B['needs_lid_off'] and lid: plan.append('lid_off'); lid = False
+        if t in B['needs_lid_off'] and lid and auto_lid: plan.append('lid_off'); lid = False
         if t == 'lid_off' and not lid: continue
         if t == 'lid_on' and lid: continue
         if t == 'lid_off': lid = False

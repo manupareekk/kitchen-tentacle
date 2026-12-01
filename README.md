@@ -69,19 +69,33 @@ extrusion rails on short ceiling brackets, GT2 belts, NEMA 17-sized motors, a wi
 190 mm hub carries three tentacles at 120 degrees, splayed 12 degrees outward.
 
 - **Shared base:** `sim/hub.py` gives the gantry to one arm at a time (`Hub.lead`). The leader's IK drives the base and
-  its own sections; the other two coil up out of the way (`STOW`). Arm A does burner + lid, B stirs, C salts.
+  its own sections; the other two coil up (`STOW`), keep holding what they hold, or work on local IK.
+- **Per-arm spool:** each tentacle can reel itself 25 cm up into the hub or pay out 5 cm (`{a,b,c}_ext`), so one arm
+  can hold low while another works higher.
+- **Arms working at once:** A holds the lid up while B stirs and C salts (`Hub.stir_salt`); B and C carry the pot to
+  the trivet by its handles (`Hub.carry_pot`); A and C hold the jar while B unscrews the cap (`Hub.open_jar`).
 - **Three-arm wrap:** `Hub.jar()` opens all three arms around a 0.9 kg flour jar, coils them round it, checks that at
   least two arms touch it, lifts it with the hub and sets it down upright 0.62 m away.
-- **Build list and comparison:** `docs/BUILD.md` (about $1.6k parts) and `docs/COMPARISON.md` (vs humanoids and fixed
+- **Build list and comparison:** `docs/BUILD.md` (about $1.7k parts) and `docs/COMPARISON.md` (vs humanoids and fixed
   arms for cooking, wiping and fetching).
 
 ```bash
-python sim/hub.py                                   # headless soup + jar move
+python sim/hub.py                                   # headless combined routine (stir + salt, open jar, pot carry)
+python tools/check_hub.py                           # same routine, checks final states (pot, lid, salt, jar, cap, burner)
 HUB=1 PORT=8767 python server/serve.py              # live preview
 MUJOCO_GL=egl python tools/room_video.py /tmp/hubvid --hub
 ```
 
-In hub mode the brain also takes `pick up the flour jar with all three arms` (any command with "jar" or "flour").
+Photoreal version (Blender Cycles: brushed aluminium extrusion, rubber belts, steel hub, silicone arms, translucent suckers),
+replaying the same run from recorded geom poses:
+
+```bash
+python tools/mj_export.py /tmp/hub_poses.npz                     # every video frame's geom poses + camera cut
+blender -b -P tools/blender_render.py -- /tmp/hub_poses.npz /tmp/cyc --scale 0.5 --samples 16 [--frames 0:-1:2] [--gpu]
+```
+
+In hub mode the brain also takes `pick up the flour jar with all three arms`, `open the flour jar` and
+`move the pot to the trivet`.
 
 ### Not modelled (IRL gaps)
 

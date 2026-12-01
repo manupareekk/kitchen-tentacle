@@ -15,7 +15,7 @@ ranges, rounded. None of these are measured side-by-side, so read this as an eng
 
 | | Ceiling hub | Humanoid | Fixed arm |
 |---|---|---|---|
-| Parts cost | ~$1.6k-2.2k (BOM) | $16k (Unitree G1 base) to $30k-100k+ (announced/expected) | $300 (SO-100) to $9k (xArm 6) to $30k+ (Franka) |
+| Parts cost | ~$1.7k-2.3k (BOM, incl. per-arm extend spools) | $16k (Unitree G1 base) to $30k-100k+ (announced/expected) | $300 (SO-100) to $9k (xArm 6) to $30k+ (Franka) |
 | Floor space used | 0 m^2 | ~0.3-0.5 m^2 standing, plus space to walk | ~0.05 m^2 of counter plus its swept volume |
 | Reach | whole counter run: 3.0 x 1.4 m footprint, 0.85 m drop | anywhere it can walk to; arm ~0.6-0.7 m from torso | sphere of 0.7-0.85 m radius from the base |
 | Payload | ~1-2 kg wrap grip near the hub (design target, not measured) | ~2-5 kg per arm (spec sheets vary) | 3-5 kg (xArm 6 5 kg, Franka 3 kg), <0.5 kg for hobby arms |
@@ -28,16 +28,38 @@ ranges, rounded. None of these are measured side-by-side, so read this as an eng
 
 Sim result for the hub (`python sim/hub.py`): finishes all six steps in about 130 s of sim time with one gantry,
 arm A on burner + lid, arm B stirring, arm C salting. The lid ends on the pot, the salt back on its spot, the burner off.
+The combined hub routine (`Hub.routine`, checked by `tools/check_hub.py`) instead sets the lid upright on its rest and
+carries the pot to the trivet afterwards.
 
 | | Ceiling hub | Humanoid | Fixed arm |
 |---|---|---|---|
 | Can reach stove, pot and pantry shelf from one place | yes, travels over all of them | yes, by stepping | only if they fit in ~0.8 m |
-| Two things at once (hold lid while stirring) | yes: one arm holds, one stirs; both share one base, so they must stay within ~0.8 m of each other | yes, two arms | no |
+| Two things at once (hold lid while stirring) | yes in sim: arm A holds the lid up while B stirs and C salts. All arms share one base, so they must work within ~0.8 m of each other; each arm's own 30 cm spool lets them work at different heights | yes, two arms | no |
 | Heat / steam | tentacles hang straight over the burner: silicone skin is OK, TPU vertebrae are not | hands over the pot; same issue | arm reaches in from the side; easiest to keep cables away |
 | Precision needed (knob, button) | marginal: a 1-2 cm soft tip needs a big button or a camera loop | fine | best |
 
 **Where the hub wins:** coverage of the whole counter for the price, nothing on the floor.
 **Where it loses:** knob turning and fine pinches; a rigid arm is more precise.
+
+## What the three arms do at the same time (sim)
+
+Each arm has its own extend/retract spool in the hub (`{a,b,c}_ext`, -0.25 to +0.05 m, ~$35 per arm). Without
+it, all three hang from the one drop axis at the same height, and an arm holding something pins the hub at that
+height; the first versions of these tasks dragged the pot, dropped the spoon and knocked the jar over.
+
+| Task (`sim/hub.py`) | Arms | Sim result |
+|---|---|---|
+| `stir_salt` | A holds the lid up (folded in an S-bend and reeled in on its spool so the lid stays level); B stirs, then C salts | lid back on the pot (or onto the rest in the full routine, since the pot is carried next), salt shaker back upright |
+| `carry_pot` | A takes the lid off if it is still on; B and C take a handle each; hub carries the 2.4 kg pot | pot set down on the trivet 1-2 cm from target, upright; the arms reel up on their spools to let go without shoving it |
+| `open_jar` | A and C wrap the jar; B reels itself up to cap height and turns the cap in quarter-turn strokes | cap comes off a friction thread after 3/4 turn, jar stays upright (moved ~2 cm), cap set on the counter |
+| `jar` | all three wrap a 0.9 kg jar | hub lifts it and moves it 0.62 m |
+
+Honest notes:
+- Holding the pot while stirring turned out not to matter in sim: the 2.4 kg pot did not turn at all while stirred
+  (0.0 deg measured), so the hold+stir task was replaced by lid+stir. A light bowl would be a different story.
+- Once a wrap is confirmed by contact, held objects are welded to the arm or hub (suction stand-in). Real suction
+  and friction must do that job, so payloads here are not hardware numbers.
+- The jar's thread is a friction model (0.25 N m, 3/4 turn), not a modelled screw thread.
 
 ## Task 2: wiping the counter
 

@@ -2,7 +2,7 @@
 import numpy as np
 import mujoco
 
-from model import WORLD, POT_H, SALT_H, CROCK_H
+from model import WORLD, POT_H, SALT_H, CROCK_H, JAR_R
 from control import Runner, frame, CTRL_DT
 
 Z = np.array([0, 0, 1.0])
@@ -10,6 +10,9 @@ GRASP = {  # site, axis column of the body frame, radius, preferred approach hea
     'lid': ('lid_bar', 'lid', 0, 0.0075, (-1, 0, 0), 0.006),
     'salt': ('salt_grip', 'salt', 2, 0.024, (0, -1, 0), 0.004),
     'spoon': ('spoon_grip', 'spoon', 2, 0.0115, (-1, 0, 0), 0.004),
+    'pot_l': ('pot_hl', 'pot', 0, 0.008, (0, -1, 0), 0.006),  # hub scene: the pot is free and has two bar handles
+    'pot_r': ('pot_hr', 'pot', 0, 0.008, (0, -1, 0), 0.006),
+    'jar': ('jar_grip', 'jar', 2, JAR_R, (1, 0, 0), 0.004),
 }
 SAFE_Z = 1.42
 HOOK = 4.2
@@ -37,18 +40,19 @@ class Kitchen:
             self.r = world.r.arms[prefix]
         cz = WORLD['counter_z']; self.cz = cz
         self.top = cz + 2 * WORLD['stove']['half'][2]
-        self.pot = np.array([*WORLD['stove']['pos'], self.top])
-        self.lid_home = np.array([*self.pot[:2], self.top + POT_H + 0.003])
         self.lid_rest = np.array([*WORLD['lid_rest'], cz + 0.016 + 0.013 + 0.002])
         self.salt_home = np.array([*WORLD['salt']['pos'], cz + SALT_H / 2 + 0.002])
         self.crock = np.array([*WORLD['crock']['pos'], cz])
         if world is None: self._stove, self._temp = False, 20.0
         self.autonomy = True; self.auto_fired = False; self.auto_paused = False
         self.held = None; self.queue = []; self.events = []
+        self.heading = {}  # per-scene approach heading overrides for GRASP
         self.button = self.site('button')
         self.hand_bodies = {self.body(f'{prefix}link{i}') for i in range(20)}
         self.home_pos = [-0.2, 0.5, 1.55]
 
+    pot = property(lambda s: s.bpos('pot'))  # pot body origin = centre of its base (the hub scene's pot can move)
+    lid_home = property(lambda s: s.bpos('pot') + [0, 0, POT_H + 0.003])
     stove_on = property(lambda s: s.world._stove, lambda s, v: setattr(s.world, '_stove', v))
     temp = property(lambda s: s.world._temp, lambda s, v: setattr(s.world, '_temp', v))
 
@@ -71,7 +75,8 @@ class Kitchen:
     # --- world tick: heat model, lid rattle, autonomy ------------------------
     def tick(self):
         dt = CTRL_DT
-        if self.stove_on: self.temp = min(104.0, self.temp + 4.0 * dt)
+        on_burner = np.linalg.norm(self.bpos('pot')[:2] - WORLD['stove']['pos']) < 0.08  # the hub can carry it off
+        if self.stove_on and on_burner: self.temp = min(104.0, self.temp + 4.0 * dt)
         else: self.temp = max(20.0, self.temp - 0.6 * dt)
         lid = self.body('lid')
         self.d.xfrc_applied[lid] = 0
@@ -85,7 +90,7 @@ class Kitchen:
 
     # --- grasp geometry ------------------------------------------------------
     def grasp_frame(self, name):
-        sname, bname, col, rad, tpref, margin = GRASP[name]
+        sname, bname, col, rad, tpref, margin = GRASP[name]; tpref = self.heading.get(name, tpref)
         C = self.spos(sname); a = self.bmat(bname)[:, col]; tpref = np.array(tpref, float)
         if abs(a @ Z) > 0.7:
             if a @ Z < 0: a = -a
@@ -150,7 +155,7 @@ class Kitchen:
     def weld(self, name, on, obj_pose=None):
         """Grip lock: once the hand has wrapped and the suckers fire, hold the object rigidly to the hand."""
         m, d = self.m, self.d
-        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f'grip_{self.p}{name}')
+        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, f'grip_{self.p}{GRASP[name][1] if name in GRASP else name}')
         if on:
             b1, b2 = m.eq_obj1id[e], m.eq_obj2id[e]
             R1 = d.xmat[b1].reshape(3, 3)
@@ -194,8 +199,17 @@ class Kitchen:
             else:
                 yield from r.move(b.tp - 0.42 * t, None, 2.2)
             yield from r.move(b.tp + [0, 0, 0.15], None, 1.0)
+            for _ in range(6):  # collisions come back on only once no link is left inside a prop (it would hook it)
+                if not self.overlaps(hand): break
+                yield from r.move(b.tp + [0, 0, 0.06], None, 0.6)
         finally:
             for g, (ct, ca) in zip(hand, saved): self.m.geom_contype[g], self.m.geom_conaffinity[g] = ct, ca
+
+    def overlaps(self, geoms, props=('pot', 'lid', 'jar', 'jar_cap', 'salt', 'spoon')):
+        m, d = self.m, self.d
+        ids = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in props} - {-1}
+        other = [g for g in range(m.ngeom) if m.geom_bodyid[g] in ids and m.geom_contype[g] | m.geom_conaffinity[g]]
+        return any(mujoco.mj_geomDistance(m, d, g, h, 0.01, None) < 0 for g in geoms for h in other)
 
     def lid_off(self):
         if not self.lid_on(): self.say('Lid is already off.'); return
@@ -235,12 +249,15 @@ class Kitchen:
         yield from r.move(btn + [0, 0, L + 0.15], R, 1.2)
         if self.stove_on != on: self.say('Missed the button.')
 
-    def stir(self):
+    def stir(self, fetch=True, put_back=True, during=None, after=None):
+        """during/after: optional generator factories run with the spoon in the pot, before and after the circles
+        (on the hub another arm wraps the pot there, and lets go again)."""
         r = self.r
         if self.lid_on(): yield from self.lid_off()
         self.say('Stirring the pot.')
-        yield from self.grasp('spoon')
-        yield from r.move(r.bot.tp + [0, 0, 0.22], None, 1.6)
+        if fetch:
+            yield from self.grasp('spoon')
+            yield from r.move(r.bot.tp + [0, 0, 0.22], None, 1.6)
         sp = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, 'spoon_bowl')
         bid = self.body('spoon')
         bowl_off = self.d.xmat[bid].reshape(3, 3).T @ (self.d.site_xpos[sp] - self.d.xpos[bid])
@@ -249,14 +266,20 @@ class Kitchen:
             return q - Rs @ bowl_off
         c = self.pot + [0, 0, 0.04]
         yield from self.carry(spoon_for_bowl(c), dur=3.0, lift=0.22)
+        if during: yield from during()
         R0 = r.bot.tR.copy(); rad = 0.045; loops = 3
         def circ(s):
             a = 2 * np.pi * loops * s; k = min(1, s * 6, (1 - s) * 6)
             q = c + k * rad * np.array([np.cos(a), np.sin(a), 0])
             return self.obj_to_wrist(spoon_for_bowl(q), R0), None
         yield from r.path(circ, 7.0)
+        if after: yield from after()
         yield from r.move(r.bot.tp + [0, 0, 0.24], None, 1.5)
-        yield from self.carry(spoon_for_bowl(self.crock + [0, 0, 0.05]), dur=3.0, lift=0.24)
+        self.spoon_for_bowl = spoon_for_bowl
+        if put_back: yield from self.spoon_back()
+
+    def spoon_back(self):
+        yield from self.carry(self.spoon_for_bowl(self.crock + [0, 0, 0.05]), dur=3.0, lift=0.24)
         yield from self.release()
 
     def salt(self, fetch=True):
@@ -267,14 +290,17 @@ class Kitchen:
         yield from self.carry(self.pot + [0.0, 0.03, 0.17], dur=3.2, lift=0.06)
         R0 = r.bot.tR.copy(); p0 = r.bot.tp.copy(); t = -R0[:, 2]
         Rt = rot_about(t, 2.2) @ R0
-        yield from r.move(p0 + [0, 0, 0.04], Rt, 1.8)
+        r.bot.correct = False  # the tilt is a reflex, not a pose to servo onto: an integrator here winds up the gantry
+        yield from r.move(self.obj_to_wrist(self.pot + [0.0, 0.03, POT_H + 0.07], Rt), Rt, 2.2)  # shaker mouth just over the rim
         pt = r.bot.tp.copy()
         for _ in range(4):
             yield from r.move(pt - [0, 0, 0.035], Rt, 0.25)
             self.events.append((self.d.time, 'salt'))
             yield from r.move(pt, Rt, 0.25)
         yield from r.move(p0, R0, 1.6)
-        yield from self.carry(self.salt_home + [0, 0, 0.004], dur=3.0, lift=0.08)
+        r.bot.reset_integ(); r.bot.correct = True
+        yield from r.move(p0 + [0, 0, 0.08], R0, 1.0)  # clear the rim before heading home
+        yield from self.carry(self.salt_home + [0, 0, 0.004], dur=3.6, lift=0.1)
         yield from self.release()
 
     TASKS = {'lid_off': 'lid_off', 'lid_on': 'lid_on_task', 'stir': 'stir', 'salt': 'salt', 'home': 'home',

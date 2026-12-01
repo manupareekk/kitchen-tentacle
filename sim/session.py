@@ -8,6 +8,8 @@ from control import CTRL_DT
 
 
 JAR_RE = r'\b(jar|flour|canister)\b'
+OPEN_RE = r'\b(open|unscrew|uncap)\b'
+POT_RE = r"\b(carry|move|take|lift|transfer|get|bring)\s+(?:(?!(lid|off|on|onto|from|to|into|in|over|near|by|with|at|toward|towards)\b)\w+\s+){0,3}?pot\b(?!(['’]s)?\s+lid)"  # the pot itself is what gets moved
 
 
 class Sim:
@@ -45,18 +47,23 @@ class Sim:
         k = self.k
         self.log.append({'t': round(self.d.time, 1), 'who': 'you', 'text': text})
         lid = k.lid_on(); stove = k.stove_on
+        if self.hub and self.task in ('stir', 'salt') and self.team.arm['a_'].held == 'lid': lid = True  # A puts it back after
         for t in ([self.task] if self.task else []) + k.queue:  # plan from the state after queued work
             if t == 'lid_off': lid = False
             if t == 'lid_on': lid = True
             if t == 'stove_on': stove = True
             if t == 'stove_off': stove = False
-            if t == 'team': lid, stove = True, False  # the three-arm routine ends covered with the burner off
-        if self.hub and re.search(JAR_RE, text.lower()):
-            plan, said = [], []  # jar clauses go to the whole hub, the rest through the brain, in the order given
+            if t == 'team': lid, stove = (False, False) if self.hub else (True, False)  # hub routine ends with the pot on the trivet, lid on its rest
+            if t == 'pot': lid = False
+        if self.hub and (re.search(JAR_RE, text.lower()) or re.search(POT_RE, text.lower())):
+            plan, said = [], []  # jar / pot clauses go to the whole hub, the rest through the brain, in the order given
             for c in brain.split(text):
-                if re.search(JAR_RE, c): plan.append('jar'); said.append('all three arms carry the flour jar')
+                c = re.split(r'\bso( that)? (i|we|you) can\b|\bin order to\b', c)[0]  # a stated purpose is not a task
+                if re.search(JAR_RE, c) and re.search(OPEN_RE, c): plan.append('open_jar'); said.append('arms A and C hold the jar, arm B unscrews the cap')
+                elif re.search(JAR_RE, c): plan.append('jar'); said.append('all three arms carry the flour jar')
+                elif re.search(POT_RE, c): plan.append('pot'); said.append('arm A takes the lid off, arms B and C carry the pot to the trivet'); lid = False
                 else:
-                    p, r = brain.parse(c, lid_on=lid, stove_on=stove)
+                    p, r = brain.parse(c, lid_on=lid, stove_on=stove, auto_lid=False)
                     for t in p:
                         if t in ('lid_off', 'lid_on'): lid = t == 'lid_on'
                         if t in ('stove_on', 'stove_off'): stove = t == 'stove_on'
@@ -64,11 +71,11 @@ class Sim:
                     if p: said.append(r.removeprefix('OK: ').rstrip('.'))
             reply = 'OK: ' + ', then '.join(said) + '.'
         elif self.hub and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
-            plan, reply = ['team'], 'OK: arm A burner + lid, arm B stirs, arm C salts.'
+            plan, reply = ['team'], 'OK: burner on, A holds the lid up while B stirs and then C salts, lid to its rest, burner off, A + C hold the jar while B unscrews it, B + C carry the pot to the trivet.'
         elif self.room and re.search(r'\b(all three|all arms|team|together)\b', text.lower()):
             plan, reply = ['team'], 'OK: right arm burner + lid, left arm salt, middle arm stirs.'
         else:
-            plan, reply = brain.parse(text, lid_on=lid, stove_on=stove)
+            plan, reply = brain.parse(text, lid_on=lid, stove_on=stove, auto_lid=not self.hub)
         k.queue += plan
         self.log.append({'t': round(self.d.time, 1), 'who': 'brain', 'text': reply})
 
