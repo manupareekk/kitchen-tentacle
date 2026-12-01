@@ -356,11 +356,10 @@ class Hub:
 
     def task(self, name):
         if name == 'team': return self.routine()
-        if name == 'jar': return self.jar()
-        if name == 'open_jar': return self.open_jar()
-        if name == 'pot': return self.carry_pot()
-        if name == 'stir': return self.stir_lid()  # A holds the lid up while B stirs
-        if name == 'salt': return self.salt_lid()  # A holds the lid up while C salts
+        hub_tasks = {'jar': self.jar, 'open_jar': self.open_jar, 'pot': self.carry_pot,
+                     'stir': self.stir_lid,   # A holds the lid up while B stirs
+                     'salt': self.salt_lid}   # A holds the lid up while C salts
+        if name in hub_tasks: return self.seq(self.clear(), hub_tasks[name]())  # clear() pays every spool back out
         if name == 'home': return self.seq(self.lead('a_'), self.c.home())
         p = self.OWNER.get(name, 'a_')
         if name in ('stove_on', 'stove_off'): return self.seq(self.clear(), self.lead(p), self.arm[p].task(name))
