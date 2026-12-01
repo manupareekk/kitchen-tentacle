@@ -81,6 +81,7 @@ extrusion rails on short ceiling brackets, GT2 belts, NEMA 17-sized motors, a wi
 
 ```bash
 python sim/hub.py                                   # headless combined routine (stir + salt, open jar, pot carry)
+python tools/check_hub.py                           # same routine, checks final states (pot, lid, salt, jar, cap, burner)
 HUB=1 PORT=8767 python server/serve.py              # live preview
 MUJOCO_GL=egl python tools/room_video.py /tmp/hubvid --hub
 ```

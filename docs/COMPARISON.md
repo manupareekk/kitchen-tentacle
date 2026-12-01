@@ -28,6 +28,8 @@ ranges, rounded. None of these are measured side-by-side, so read this as an eng
 
 Sim result for the hub (`python sim/hub.py`): finishes all six steps in about 130 s of sim time with one gantry,
 arm A on burner + lid, arm B stirring, arm C salting. The lid ends on the pot, the salt back on its spot, the burner off.
+The combined hub routine (`Hub.routine`, checked by `tools/check_hub.py`) instead sets the lid upright on its rest and
+carries the pot to the trivet afterwards.
 
 | | Ceiling hub | Humanoid | Fixed arm |
 |---|---|---|---|
@@ -47,9 +49,9 @@ height; the first versions of these tasks dragged the pot, dropped the spoon and
 
 | Task (`sim/hub.py`) | Arms | Sim result |
 |---|---|---|
-| `stir_salt` | A holds the lid up; B stirs, then C salts | lid back on the pot (or onto the rest in the full routine, since the pot is carried next), salt shaker back upright |
+| `stir_salt` | A holds the lid up (folded in an S-bend and reeled in on its spool so the lid stays level); B stirs, then C salts | lid back on the pot (or onto the rest in the full routine, since the pot is carried next), salt shaker back upright |
 | `carry_pot` | A takes the lid off if it is still on; B and C take a handle each; hub carries the 2.4 kg pot | pot set down on the trivet 1-2 cm from target, upright; the arms reel up on their spools to let go without shoving it |
-| `open_jar` | A and C wrap the jar; B reels itself up to cap height and turns the cap in quarter-turn strokes | cap comes off a friction thread after 3/4 turn, jar set back down upright (moved ~10 cm), cap set on the counter |
+| `open_jar` | A and C wrap the jar; B reels itself up to cap height and turns the cap in quarter-turn strokes | cap comes off a friction thread after 3/4 turn, jar stays upright (moved ~2 cm), cap set on the counter |
 | `jar` | all three wrap a 0.9 kg jar | hub lifts it and moves it 0.62 m |
 
 Honest notes:
