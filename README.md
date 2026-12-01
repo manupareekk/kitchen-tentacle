@@ -86,6 +86,14 @@ HUB=1 PORT=8767 python server/serve.py              # live preview
 MUJOCO_GL=egl python tools/room_video.py /tmp/hubvid --hub
 ```
 
+Photoreal version (Blender Cycles: brushed aluminium extrusion, rubber belts, steel hub, silicone arms, translucent suckers),
+replaying the same run from recorded geom poses:
+
+```bash
+python tools/mj_export.py /tmp/hub_poses.npz                     # every video frame's geom poses + camera cut
+blender -b -P tools/blender_render.py -- /tmp/hub_poses.npz /tmp/cyc --scale 0.5 --samples 16 [--frames 0:-1:2] [--gpu]
+```
+
 In hub mode the brain also takes `pick up the flour jar with all three arms`, `open the flour jar` and
 `move the pot to the trivet`.
 
