@@ -56,7 +56,7 @@ function geomMesh(g) {
 }
 function build(s) {
   pot = s.pot;
-  if (s.hub) { const b = document.createElement('button'); b.textContent = 'pick up the flour jar with all three arms'; b.onclick = () => send({ cmd: b.textContent }); $('chips').prepend(b); }
+  if (s.hub) for (const t of ['pick up the flour jar with all three arms', 'open the flour jar', 'move the pot to the trivet']) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => send({ cmd: t }); $('chips').prepend(b); }
   if (s.room) { const b = document.createElement('button'); b.textContent = 'make soup, all three arms'; b.onclick = () => send({ cmd: b.textContent }); $('chips').prepend(b); }
   bodies = s.bodies.map(() => { const o = new THREE.Group(); scene.add(o); return o; });
   if (!qs.has('onlysplat')) for (const g of s.geoms) { const m = geomMesh(g); if (m) bodies[g.body].add(m); }
@@ -124,7 +124,7 @@ function addMsg(m) {
   while (log.children.length > (VIDEO ? 4 : 40)) log.firstChild.remove();
   log.scrollTop = log.scrollHeight;
 }
-const NAMES = { stove_on: 'turning burner on', stove_off: 'turning burner off', lid_off: 'lid off', lid_on: 'lid on', stir: 'stirring', salt: 'salting', home: 'parking', team: 'three-arm soup' };
+const NAMES = { stove_on: 'turning burner on', stove_off: 'turning burner off', lid_off: 'lid off', lid_on: 'lid on', stir: 'stirring', salt: 'salting', home: 'parking', team: 'three-arm soup', jar: 'carrying the jar', open_jar: 'opening the jar', pot: 'pot to trivet' };
 function hud(st) {
   $('h-stove').textContent = st.stove ? 'on' : 'off'; $('h-stove').style.color = st.stove ? '#ff8a5c' : '';
   $('h-temp').textContent = `${Math.round(st.temp)}°C${st.boiling ? ' boiling' : ''}`;

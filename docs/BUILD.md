@@ -17,7 +17,7 @@ ceiling joists
               +-- carriage: V-wheel plate on the bridge, NEMA 17 + GT2 belt (Y)
                     +-- winch drum + NEMA 17 (Z drop, Dyneema cable), pan servo (twist)
                           +-- hub (printed, 190 mm diameter): 3 tentacle mounts at 120 deg, splayed 12 deg
-                                +-- per tentacle: 4 sections x 2 tendon pairs = 8 tendons, 4 servo winches
+                                +-- per tentacle: extend/retract spool (30 cm), 4 sections x 2 tendon pairs = 8 tendons, 4 servo winches
 ```
 
 ## Bill of materials
@@ -46,6 +46,7 @@ ceiling joists
 | 17 | Suckers: silicone suction cups 10-20 mm, or cast-in cups | 40 | 0.6 | 24 | distal 8 links of each arm (the sim's `SUCKER_LINKS`) |
 | 18 | Micro vacuum pump 12 V + 3 solenoid valves + tubing | 1 | 45 | 45 | one valve per arm so arms grip independently |
 | 19 | Hub shell + mounts (printed), bearings, fasteners | 1 | 30 | 30 | 190 mm cylinder |
+| 19b | Per-arm extend/retract: N20 12 V gearmotor with encoder + printed spool + sleeve + limit switch | 3 | 35 | 105 | each arm reels itself up 25 cm into the hub or pays out 5 cm, so one arm can hold low while another works higher |
 | **Electronics** |
 | 20 | Controller: Raspberry Pi 5 (8 GB) | 1 | 80 | 80 | runs IK + task planner (`sim/control.py` logic) |
 | 21 | Motion board: BTT Octopus / SKR (Klipper) or ESP32 + drivers | 1 | 60 | 60 | gantry steppers |
@@ -54,7 +55,7 @@ ceiling joists
 | 24 | Cameras: 2 x wide USB/CSI cameras (ceiling + hub) | 2 | 30 | 60 | object and arm-shape estimation |
 | 25 | Current sensors + E-stop mushroom button + contactor | 1 | 40 | 40 | cuts motor power, Z brake engages |
 | 26 | Wiring, connectors, 12-core cable to hub (4 m) | 1 | 40 | 40 | |
-| **Total** | | | | **~$1,600** | about $2,200 with Dynamixel tendon servos |
+| **Total** | | | | **~$1,700** | about $2,300 with Dynamixel tendon servos |
 
 Not included: tools, a 3D printer, ceiling repair, and your time (expect several weekends of tuning).
 
@@ -66,6 +67,7 @@ Not included: tools, a 3D printer, ceiling repair, and your time (expect several
            +-- E-stop contactor (cuts 24 V to motion board and hub buck)
            +-- 24->7.4 V buck --(12-core cable through drag chain + slip ring)--> hub
                                     hub: 2x PCA9685 -> 12 tendon servos, 1 pan servo
+                                         3 N20 spool motors (DRV8833 x2) + 3 encoders + 3 limit switches
                                          3 vacuum solenoids, pump
 Raspberry Pi 5 -- USB --> motion board (G-code / Klipper API)
                -- I2C/USB --> hub servo bus
@@ -79,6 +81,7 @@ Raspberry Pi 5 -- USB --> motion board (G-code / Klipper API)
 | `gx` slide, `a_gx` position actuator kp 3000 | 2 NEMA 17 on the bridge ends, GT2 belts in the 2040 rails |
 | `gy` slide | NEMA 17 on the carriage, GT2 belt along the bridge |
 | `drop` slide + `cable` tendon | winch drum, Dyneema line, braked NEMA 17 |
+| `{a,b,c}_ext` slide, `{a,b,c}_a_ext` actuator (-0.25 to +0.05 m) | per-arm N20 spool in the hub (part 19b) |
 | `twist` hinge | pan servo + slip ring |
 | `tilt` hinge (kp 300) | compliance of the hanging hub, not an actuator you buy |
 | `{a,b,c}_a_s{0..3}{x,y}` tendon actuators | 4 servos per arm, each winding one antagonistic tendon pair |

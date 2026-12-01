@@ -198,8 +198,17 @@ class Kitchen:
             else:
                 yield from r.move(b.tp - 0.42 * t, None, 2.2)
             yield from r.move(b.tp + [0, 0, 0.15], None, 1.0)
+            for _ in range(6):  # collisions come back on only once no link is left inside a prop (it would hook it)
+                if not self.overlaps(hand): break
+                yield from r.move(b.tp + [0, 0, 0.06], None, 0.6)
         finally:
             for g, (ct, ca) in zip(hand, saved): self.m.geom_contype[g], self.m.geom_conaffinity[g] = ct, ca
+
+    def overlaps(self, geoms, props=('pot', 'lid', 'jar', 'jar_cap', 'salt', 'spoon')):
+        m, d = self.m, self.d
+        ids = {mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in props} - {-1}
+        other = [g for g in range(m.ngeom) if m.geom_bodyid[g] in ids and m.geom_contype[g] | m.geom_conaffinity[g]]
+        return any(mujoco.mj_geomDistance(m, d, g, h, 0.01, None) < 0 for g in geoms for h in other)
 
     def lid_off(self):
         if not self.lid_on(): self.say('Lid is already off.'); return
